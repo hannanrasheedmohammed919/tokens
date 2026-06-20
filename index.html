@@ -1,0 +1,1769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>WORK ALLOTMENT/RESPONDER/TOKENS — Enterprise Platform (Cloud Sync + Realtime + Night Shift Fix)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+    <style>
+        :root { --red: #c62828; --red-dark: #8e0000; --white: #ffffff; --gray-light: #f5f5f5; --gray-card: #fafafa; --gray-border: #e0e0e0; --gray-mid: #555; --shadow-card: 0 20px 40px rgba(0,0,0,0.1); --shadow-red: 0 15px 35px rgba(198,40,40,0.3); }
+        * { box-sizing: border-box; font-family: 'Segoe UI', 'Inter', 'Roboto', system-ui, sans-serif; }
+        html, body { margin: 0; padding: 0; height: 100vh; width: 100vw; overflow: hidden; background: var(--gray-light); }
+        .app-wrapper { height: 100%; display: flex; flex-direction: column; padding: 15px; overflow: hidden; }
+        @keyframes fadeSlideIn { 0% { opacity: 0; transform: translateY(12px); } 100% { opacity: 1; transform: translateY(0); } }
+        @keyframes pulseRed { 0%,100% { opacity: 1; } 50% { opacity: 0.6; } }
+        @keyframes blinkWarning { 0%,100% { background-color: #fff; } 50% { background-color: rgba(198,40,40,0.12); } }
+        @keyframes blinkCritical { 0%,100% { background-color: #fff; } 50% { background-color: rgba(198,40,40,0.25); } }
+        .blink-near { animation: blinkWarning 1s infinite; }
+        .blink-urgent { animation: blinkCritical 0.6s infinite; }
+        .landing-container { max-width: 900px; width: 100%; margin: auto; background: var(--white); border-radius: 40px; padding: 40px 35px; box-shadow: var(--shadow-card); border: 1px solid var(--gray-border); text-align: center; animation: fadeSlideIn 0.55s cubic-bezier(0.22,0.61,0.36,1) forwards; overflow-y:auto; max-height:98vh; }
+        .landing-container h1 { color: var(--red); font-size: 2.2rem; margin-bottom: 8px; font-weight: 700; }
+        .triple-buttons { display: flex; flex-wrap: wrap; gap: 14px; margin: 25px 0; justify-content: center; }
+        .triple-buttons button { flex: 1 1 180px; font-size: 1.05rem; padding: 16px 10px; background: #1e1e1e; border: 2px solid #333; color: white; border-radius: 40px; cursor: pointer; transition: 0.2s; }
+        .triple-buttons button:hover { background: var(--red); border-color: var(--red-dark); transform: translateY(-2px); box-shadow: var(--shadow-red); }
+        .triple-buttons button.tokens { color: #ffd966; }
+        .settings-row { margin-top: 15px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+        button.small { padding: 6px 14px; font-size: 0.9rem; background: #1e1e1e; border: 2px solid #333; color: white; border-radius: 40px; cursor: pointer; transition: 0.2s; }
+        button.small:hover { background: var(--red); border-color: var(--red-dark); }
+        .status-line { margin-top: 12px; font-size: 0.9rem; color: var(--gray-mid); display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap:wrap; }
+        .status-dot-live { width: 8px; height: 8px; border-radius: 50%; background: #2e7d32; display: inline-block; animation: statusDotPulse 2s infinite; }
+        .status-dot-offline { width: 8px; height: 8px; border-radius: 50%; background: #c62828; display: inline-block; }
+        @keyframes statusDotPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(46,125,50,0.7); } 50% { box-shadow: 0 0 0 8px rgba(46,125,50,0); } }
+        .cloud-required-banner { background: #ffebee; border: 2px solid #c62828; border-radius: 16px; padding: 14px 20px; margin: 16px 0; color: #b71c1c; font-weight: 600; font-size: 0.95rem; }
+        .view-container { width: 100%; height: 100%; background: var(--white); border-radius: 28px; padding: 20px; box-shadow: var(--shadow-card); border: 1px solid var(--gray-border); display: flex; flex-direction: column; overflow: hidden; animation: fadeSlideIn 0.5s forwards; }
+        .view-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; border-bottom: 2px solid var(--gray-border); padding-bottom: 12px; flex-wrap:wrap; }
+        .view-header h1 { margin: 0; color: var(--red); font-size: 1.7rem; flex: 1; }
+        .hidden { display: none !important; }
+        .prep-content { flex: 1; overflow-y: scroll; padding: 10px; display: flex; flex-direction: column; gap: 20px; align-items: center; }
+        .input-group { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; max-width: 800px; }
+        .field { flex: 1 1 180px; display: flex; flex-direction: column; gap: 4px; }
+        .field label { font-size: 0.8rem; font-weight: 600; color: var(--gray-mid); text-transform: uppercase; }
+        input, select, textarea { width: 100%; padding: 12px 16px; border-radius: 24px; border: 2px solid #ccc; background: #fff; font-size: 0.95rem; outline: none; transition: 0.3s; }
+        textarea { min-height: 80px; resize: vertical; }
+        input:focus, select:focus, textarea:focus { border-color: var(--red); box-shadow: 0 0 0 4px rgba(198,40,40,0.06); }
+        .prep-queue-container { width: 100%; max-width: 100%; }
+        .prep-queue-toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+        .prep-queue-table-wrapper { max-height: 350px; overflow-y: auto; border: 1px solid #ddd; border-radius: 16px; }
+        .prep-queue-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; min-width: 900px; }
+        .prep-queue-table th, .prep-queue-table td { border: 1px solid #ddd; padding: 6px 4px; text-align: left; vertical-align: middle; }
+        .prep-queue-table th { background: var(--red); color: white; position: sticky; top: 0; font-weight: 600; }
+        .prep-queue-table td img.emp-thumb { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; display: inline-block; }
+        .prep-queue-table td { text-align: center; vertical-align: middle; }
+        .highlight-token-row { border: 3px solid red !important; background-color: #ffe6e6 !important; }
+        .token-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; padding: 10px; }
+        .token-display-card { flex-shrink: 0; min-height: 204px; background: #fff; border-radius: 24px; border: 2px solid rgba(198,40,40,0.2); padding: 15px; display: flex; flex-direction: column; }
+        .token-display-title { font-size: 1.2rem; font-weight: 700; color: var(--red); text-align: center; margin-bottom: 8px; }
+        .token-marquee-outer { position: relative; flex: 1; overflow: hidden; }
+        .token-marquee-inner { display: flex; gap: 20px; height: 100%; position: absolute; will-change: transform; align-items: stretch; }
+        .token-item { flex-shrink: 0; width: 520px; display: flex; gap: 16px; padding: 14px 18px; background: #fff; border-radius: 24px; border: 1px solid rgba(198,40,40,0.3); box-shadow: 0 4px 12px rgba(0,0,0,0.04); align-items: center; }
+        .token-item-info { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+        .token-item-id { font-weight: 800; color: var(--red); font-size: 1.5rem; }
+        .token-item-time { text-align: right; font-weight: 700; background: rgba(198,40,40,0.05); padding: 6px 12px; border-radius: 20px; }
+        .token-item-time .countdown { font-size: 1rem; }
+        .token-item-time.urgent .countdown { color: var(--red); animation: pulseRed 1s infinite; }
+        .token-photo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2px solid var(--red); }
+        .scroll-controls { display: flex; justify-content: space-between; gap: 20px; margin: 5px 0; padding: 8px 12px; background: #f7f7f7; border-radius: 20px; flex-wrap: wrap; flex-shrink: 0; }
+        .control-group { display: flex; gap: 8px; align-items: center; background: white; padding: 5px 12px; border-radius: 40px; }
+        .token-split { display: flex; flex: 1; gap: 20px; overflow: hidden; }
+        .token-left-panel { flex: 7; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+        .token-right-panel { flex: 3; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+        .token-table-wrapper { flex: 1; overflow-y: auto !important; position: relative; margin-top: 8px; border: 1px solid #eee; border-radius: 16px; background: #fff; }
+        .token-table { width: 100%; border-collapse: collapse; min-width: 1000px; table-layout: fixed; }
+        .token-table th { background: var(--red); color: white; padding: 8px 4px; text-align: left; position: sticky; top: 0; z-index: 2; font-size: 0.7rem; white-space: nowrap; }
+        .token-table td { padding: 6px 4px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; overflow: hidden; text-overflow: ellipsis; }
+        .token-table select, .token-table input { padding: 4px 4px; border-radius: 6px; border: 1px solid #ccc; width: 100%; font-size: 0.7rem; }
+        .live-clock { font-family: monospace; font-size: 1rem; font-weight: 600; color: var(--red); margin-left: auto; }
+        .token-additional-scroll-outer { height: 100%; overflow: hidden; position: relative; border-radius: 20px; background: #fff; border: 1px solid #eee; }
+        .token-additional-scroll-inner { position: absolute; width: 100%; will-change: transform; }
+        .employees-content { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 20px; scroll-behavior: smooth; }
+        .section-card { background: #fff; border-radius: 24px; border: 1px solid #e0e0e0; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
+        .section-title { font-size: 1.2rem; font-weight: 700; color: var(--red); margin-bottom: 16px; border-left: 4px solid var(--red); padding-left: 12px; }
+        .month-selector { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; background: #f9f9f9; padding: 10px 16px; border-radius: 40px; }
+        .attendance-table { overflow-x: auto; width: 100%; border-radius: 12px; background: #fff; margin-top: 10px; margin-bottom: 20px; border: 1px solid #c0c0c0; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+        .attendance-table table { width: 100%; border-collapse: collapse; min-width: 700px; border: none; table-layout: auto; }
+        .attendance-table th, .attendance-table td { border: 1px solid #d0d0d0; padding: 10px 8px; text-align: center; font-size: 0.78rem; white-space: nowrap; vertical-align: middle; line-height: 1.4; }
+        .attendance-table th { background: linear-gradient(180deg, #f8f8f8 0%, #ececec 100%); font-weight: 700; color: #222; position: sticky; top: 0; z-index: 1; border-bottom: 2px solid #999; text-transform: uppercase; letter-spacing: 0.3px; }
+        .attendance-table td:first-child, .attendance-table th:first-child { position: sticky; left: 0; background: linear-gradient(90deg, #f5f5f5 0%, #f0f0f0 100%); font-weight: 600; z-index: 2; border-right: 2px solid #999; text-align: left; padding-left: 12px; }
+        .attendance-table td:first-child { background: #fff; font-weight: 600; color: #333; }
+        .attendance-table tbody tr:nth-child(even) { background-color: #fafafa; }
+        .attendance-table tbody tr:hover { background-color: #f0f7ff; }
+        .attendance-table tbody tr { transition: background-color 0.15s ease; }
+        .attendance-status, .labour-att-status { cursor: pointer; padding: 4px 8px; border-radius: 20px; display: inline-block; min-width: 55px; font-weight: 500; transition: 0.1s; }
+        .status-present { background: #c8e6c9; color: #2e7d32; }
+        .status-absent { background: #ffcdd2; color: #c62828; }
+        .status-halfday { background: #fff9c4; color: #f9a825; }
+        .live-hours { background: #d4edda; color: #155724; animation: pulseRed 2s infinite; }
+        .status-out { background: #ffccbc; color: #bf360c; }
+        .labour-list { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 15px; }
+        .labour-card { background: #fafafa; border-radius: 20px; padding: 14px; width: 280px; border: 1px solid #eee; transition: 0.2s; }
+        .flowchart-grid { display: flex; flex-wrap: wrap; gap: 24px; }
+        .emp-flow-card { min-width: 380px; max-width: 600px; background: #fafafa; border-radius: 20px; border: 1px solid #e0e0e0; overflow: hidden; flex: 1 1 auto; }
+        .emp-flow-header { display: flex; align-items: center; gap: 12px; padding: 12px; background: white; border-bottom: 2px solid var(--red); flex-wrap: wrap; }
+        .emp-flow-header img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 2px solid var(--red); }
+        .labour-subsection { background: #f5f5f5; margin: 8px; border-radius: 12px; padding: 8px; }
+        .assigned-token-item { background: white; border-radius: 10px; padding: 6px 8px; margin-bottom: 6px; font-size: 0.75rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; }
+        .busy-intervals-list { margin: 0; padding-left: 16px; font-size: 0.7rem; }
+        .busy-intervals-list li { margin-bottom: 2px; }
+        .employee-add-panel, .labour-add-panel { display: none; flex-direction: column; gap: 10px; padding: 15px; background: #fafafa; border-radius: 16px; margin-bottom: 15px; }
+        .employee-add-panel.active, .labour-add-panel.active { display: flex; }
+        .unassigned-section { margin-top: 20px; background: #fff3e0; border-radius: 16px; padding: 16px; }
+        .readonly-card { background: #fff; border-radius: 20px; border: 1px solid #e0e0e0; padding: 16px; }
+        .today-attendance-grid { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+        .attendance-badge { background: #f5f5f5; border-radius: 40px; padding: 6px 12px; display: flex; align-items: center; gap: 8px; font-size: 0.8rem; flex-wrap:wrap; }
+        .token-chip { background: #f0f0f0; display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 0.7rem; margin: 2px; }
+        .readonly-subsection { margin-left: 20px; margin-top: 6px; }
+        .mark-attendance-content { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 20px; padding: 20px; overflow-y: auto; max-height: 100%; }
+        .mark-attendance-content input { width: 360px; font-size: 1.8rem; text-align: center; padding: 18px; border-radius: 30px; }
+        .scan-feedback { font-size: 1.3rem; min-height: 2em; text-align: center; }
+        #todayScannedList { max-height: 300px; overflow-y: auto; width: 100%; max-width: 500px; background: #f9f9f9; border-radius: 12px; padding: 8px; border: 1px solid #ddd; margin-top: 10px; }
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+        .modal-box { background: white; border-radius: 24px; padding: 30px; width: 500px; max-width: 90%; box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
+        .modal-box h2 { margin-top: 0; color: var(--red); }
+        .modal-box .field { margin-bottom: 15px; }
+        .toast-notification { position: fixed; top: 70px; right: 20px; background: #323232; color: white; padding: 12px 20px; border-radius: 8px; z-index: 9999; animation: toastFadeOut 3s forwards; pointer-events: none; font-size: 0.9rem; max-width:320px; }
+        @keyframes toastFadeOut { 0% { opacity: 1; transform: translateY(0); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
+        .availability-badge { background: #e3f2fd; border-radius: 16px; padding: 2px 8px; font-size: 0.7rem; margin-left: 8px; color: #0d47a1; }
+        .free-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; margin-top: 10px; border: 1px solid #ddd; }
+        .free-table th, .free-table td { border: 1px solid #ddd; padding: 6px 4px; text-align: left; vertical-align: top; }
+        .free-table td.status-cell { white-space: normal; word-break: break-word; }
+        .free-table th { background: var(--red); color: white; }
+        .shift-schedule-container { margin-bottom: 24px; border: 2px solid #ddd; border-radius: 8px; background: #fff; overflow-x: auto; }
+        .shift-schedule-title { background: var(--red); color: white; padding: 6px 12px; margin: 0; font-size: 0.9rem; font-weight: bold; }
+        .hourly-table { width: 100%; border-collapse: collapse; font-size: 0.7rem; table-layout: fixed; min-width: 800px; border: 1px solid #ccc; }
+        .hourly-table th, .hourly-table td { border: 1px solid #ccc; padding: 6px 4px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .hourly-table th { background: #f5f5f5; color: #333; position: sticky; top: 0; font-weight: 600; }
+        .hourly-table td:first-child, .hourly-table th:first-child { background: #f5f5f5; font-weight: 600; text-align: left; width: 160px; min-width: 160px; max-width: 160px; position: sticky; left: 0; z-index: 2; white-space: normal; word-break: break-word; }
+        .busy-cell { background: #ffcdd2; color: #c62828; font-weight: bold; }
+        .free-cell { background: #c8e6c9; color: #2e7d32; font-weight: bold; }
+        .attendance-table.labour-table table { min-width: 800px; table-layout: auto; }
+        .attendance-table.labour-table th:first-child, .attendance-table.labour-table td:first-child { position: sticky; left: 0; background: linear-gradient(90deg, #f5f5f5 0%, #f0f0f0 100%); min-width: 120px; z-index: 2; border-right: 2px solid #999; text-align: left; padding-left: 12px; }
+        .attendance-table.labour-table td:first-child { background: #fff; font-weight: 600; color: #333; }
+        .attendance-table.labour-table th:nth-child(2), .attendance-table.labour-table td:nth-child(2) { position: sticky; left: 122px; background: linear-gradient(90deg, #f5f5f5 0%, #f0f0f0 100%); min-width: 100px; z-index: 2; border-right: 2px solid #bbb; text-align: left; padding-left: 10px; }
+        .attendance-table.labour-table td:nth-child(2) { background: #fff; font-weight: 500; color: #444; }
+        .attendance-table.labour-table tbody tr:nth-child(even) { background-color: #fafafa; }
+        .attendance-table.labour-table tbody tr:hover { background-color: #f0f7ff; }
+        .cloud-settings-panel { background: #f0f7ff; border-radius: 20px; padding: 20px; margin-bottom: 20px; border: 1px solid #c0e0ff; }
+        .cloud-settings-panel h3 { margin: 0 0 15px 0; color: #0d47a1; }
+        .conn-status { font-size: 0.85rem; margin-top: 10px; padding: 6px 12px; border-radius: 20px; display: inline-block; }
+        .conn-success { background: #c8e6c9; color: #1b5e20; }
+        .conn-error { background: #ffcdd2; color: #b71c1c; }
+        .conn-testing { background: #fff9c4; color: #f57f17; }
+        .shift-attendance-group { margin-bottom: 20px; }
+        .shift-attendance-group h4 { color: var(--red); margin: 10px 0 5px; }
+        .readonly-flow-item { background:#f9f9f9; border-radius:12px; padding:8px 12px; margin-bottom:8px; border:1px solid #eee; }
+    </style>
+</head>
+<body>
+<div class="app-wrapper">
+
+    <!-- LANDING PAGE -->
+    <div id="landingPage" class="landing-container">
+        <h1>💬 WORK ALLOTMENT/RESPONDER/TOKENS</h1>
+        <p>Kidzink · Enterprise Platform (Cloud Sync + Realtime + Night Shift Fix)</p>
+        <div id="cloudRequiredBanner" class="cloud-required-banner hidden">
+            ⚠️ Cloud not connected. Please go to ⚙️ Settings and configure Supabase to use this app.
+        </div>
+        <button id="toggleConfigBtn" class="small">⚙️ Configure WhatsApp Link</button>
+        <div id="configPanel" style="background:#fafafa;border-radius:24px;padding:20px;display:none;flex-direction:column;gap:12px;margin-bottom:20px;">
+            <label>🔗 WhatsApp Web URL</label>
+            <input type="text" id="linkInput" placeholder="https://web.whatsapp.com">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button id="saveLinkBtn" class="small">💾 Save</button>
+                <button id="clearLinkBtn" class="small">🗑️ Clear</button>
+                <button id="cancelConfigBtn" class="small">✖ Cancel</button>
+            </div>
+        </div>
+        <div class="triple-buttons">
+            <button id="openWhatsAppBtn">📱 WHATSAPP</button>
+            <button id="openResponderPrepBtn">📋 RESPONDER PREP</button>
+            <button id="openTokensBtn" class="tokens">🎫 TOKENS</button>
+            <button id="openEmployeesMainBtn">👥 EMPLOYEES</button>
+            <button id="openMarkAttendanceBtn">📌 MARK ATTENDANCE</button>
+        </div>
+        <div class="settings-row">
+            <button id="openSettingsBtn" class="small">⚙️ Settings</button>
+            <button id="exportFullDataBtn" class="small" style="background:#2e7d32;">📊 Export All Data</button>
+            <button id="importFullDataBtn" class="small">📥 Import All Data</button>
+            <button id="syncNowBtn" class="small" style="background:#1976d2;">🔄 Sync Now</button>
+        </div>
+        <div class="status-line">
+            <span id="cloudDot" class="status-dot-offline"></span>
+            <span id="statusMessage">⚙️ Configure Cloud in Settings</span>
+            <span id="linkHint"></span>
+            <span id="syncStatusBadge" style="font-size:0.8rem;font-weight:600;">⚠️ Cloud not configured</span>
+        </div>
+        <p style="color:#888;margin-top:20px;font-size:0.8rem;">Enterprise Platform v30.0 · True Realtime Cloud Sync · Night Shift Fixed</p>
+    </div>
+
+    <!-- WHATSAPP VIEW -->
+    <div id="whatsappView" class="view-container hidden">
+        <div class="view-header">
+            <button id="backFromWhatsAppBtn" class="small">← Back</button>
+            <h1>💬 WHATSAPP</h1>
+        </div>
+        <div style="background:#fff9c4;border:1px solid #f9a825;border-radius:12px;padding:12px 18px;margin-bottom:10px;font-size:0.9rem;color:#555;">
+            ⚠️ WhatsApp Web cannot be embedded due to browser security restrictions. Use the button below to open it in a new tab.
+        </div>
+        <div style="flex:1;background:#f5f5f5;border-radius:16px;overflow:hidden;border:2px solid var(--red);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;">
+            <span style="font-size:3rem;">📱</span>
+            <p style="color:#555;">WhatsApp Web will open in a new browser tab.</p>
+            <button id="openWATabBtn" style="padding:14px 30px;font-size:1.1rem;background:#25d366;color:white;border:none;border-radius:40px;cursor:pointer;">Open WhatsApp Web ↗</button>
+        </div>
+    </div>
+
+    <!-- EMPLOYEES VIEW -->
+    <div id="employeesView" class="view-container hidden">
+        <div class="view-header">
+            <button id="backFromEmployeesBtn" class="small">← Back</button>
+            <h1>👥 EMPLOYEES &amp; LABOUR</h1>
+        </div>
+        <div class="employees-content">
+            <button id="addEmployeeBtn" class="small" style="align-self:flex-start;">➕ Add New Employee</button>
+            <div id="employeeForm" class="employee-add-panel">
+                <input type="text" id="newEmployeeId" placeholder="Employee ID (e.g. EMP001)">
+                <input type="text" id="newEmployeeName" placeholder="Employee Name">
+                <select id="newEmployeeShift">
+                    <option value="morning">🌞 Morning Shift (7:00 – 19:30)</option>
+                    <option value="night">🌙 Night Shift (19:00 – 7:30)</option>
+                </select>
+                <input type="file" id="newEmployeePhoto" accept="image/*">
+                <button id="saveEmployeeBtn" class="small">💾 Save Employee</button>
+            </div>
+            <div id="employeeList" style="display:flex;flex-wrap:wrap;gap:20px;"></div>
+
+            <div class="section-card">
+                <div class="section-title">⏰ FREE HOURS / AVAILABILITY SUMMARY</div>
+                <div id="freeHoursTableContainer"></div>
+            </div>
+            <div class="section-card">
+                <div class="section-title">📅 HOURLY AVAILABILITY SCHEDULE (Today)</div>
+                <div id="hourlyScheduleContainer"></div>
+                <p style="font-size:0.7rem;margin-top:8px;">Shows busy 🔴 / free 🟢 for each shift's working hours. Includes both pending and completed tokens.</p>
+            </div>
+            <div class="section-card">
+                <div class="section-title">📅 Employee Monthly Attendance</div>
+                <div class="month-selector">
+                    <label>Month:</label>
+                    <input type="month" id="attendanceMonth">
+                    <button id="refreshAttendanceBtn" class="small">Refresh</button>
+                    <button id="exportEmployeeAttendanceBtn" class="small">📎 Export Month</button>
+                    <button id="exportFullYearEmployeeBtn" class="small">📅 Export Full Year</button>
+                </div>
+                <div id="attendanceMorningContainer" class="attendance-table"></div>
+                <div id="attendanceNightContainer" class="attendance-table"></div>
+                <p style="font-size:0.7rem;margin-top:8px;">Click on any day cell to edit In/Out time &amp; hours.</p>
+            </div>
+            <div class="section-card">
+                <div class="section-title">👷 Labour Management</div>
+                <button id="addLabourBtn" class="small">➕ Add Labour</button>
+                <div id="labourForm" class="labour-add-panel">
+                    <input type="text" id="newLabourId" placeholder="Labour ID (e.g. LAB001)">
+                    <input type="text" id="newLabourName" placeholder="Labour Name">
+                    <select id="newLabourShift">
+                        <option value="morning">🌞 Morning Shift (7:00 – 19:30)</option>
+                        <option value="night">🌙 Night Shift (19:00 – 7:30)</option>
+                    </select>
+                    <input type="file" id="newLabourPhoto" accept="image/*">
+                    <button id="saveLabourBtn" class="small">💾 Save Labour</button>
+                </div>
+                <div id="labourListContainer" class="labour-list"></div>
+            </div>
+            <div class="section-card">
+                <div class="section-title">👷 Labour Monthly Attendance</div>
+                <div class="month-selector">
+                    <label>Month:</label>
+                    <input type="month" id="labourAttendanceMonth">
+                    <button id="refreshLabourAttendanceBtn" class="small">Refresh</button>
+                    <button id="exportLabourAttendanceBtn" class="small">📎 Export Month</button>
+                    <button id="exportFullYearLabourBtn" class="small">📅 Export Full Year</button>
+                </div>
+                <div id="labourAttendanceMorningContainer" class="attendance-table labour-table"></div>
+                <div id="labourAttendanceNightContainer" class="attendance-table labour-table"></div>
+                <p style="font-size:0.7rem;margin-top:8px;">Click on any day cell to edit In/Out time &amp; hours.</p>
+            </div>
+            <div class="section-card">
+                <div class="section-title">🔁 Token &amp; Labour Allocation Flowchart</div>
+                <div id="flowchartContainer" class="flowchart-grid"></div>
+                <div id="unassignedTokensContainer" class="unassigned-section"></div>
+                <div id="unassignedLaboursContainer" class="unassigned-section" style="margin-top:20px;background:#e8f0fe;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- RESPONDER PREP VIEW -->
+    <div id="responderView" class="view-container hidden">
+        <div class="view-header">
+            <button id="backFromResponderBtn" class="small">← Back</button>
+            <h1>📋 RESPONDER PREP</h1>
+            <span class="live-clock" id="responderClock"></span>
+            <button id="addToTokenQueueBtn" class="small">➕ Add to Queue</button>
+        </div>
+        <div class="prep-content">
+            <textarea id="commentInput" placeholder="Response comment..." rows="5"></textarea>
+            <div class="input-group">
+                <div class="field"><label>Priority</label><select id="prioritySelect"><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></div>
+                <div class="field"><label>Response Type</label><select id="responseTypeSelect"><option>General</option><option>Complaint</option><option>Follow-up</option><option>Urgent</option></select></div>
+                <div class="field"><label>Order Ref</label><input type="text" id="orderRefInput"></div>
+                <div class="field"><label>Customer</label><input type="text" id="customerNameInput"></div>
+                <div class="field"><label>Assigned Employee</label><select id="assignedToSelect"></select><span id="empAvailabilityHint" class="availability-badge" style="display:none;"></span></div>
+                <div class="field"><label>Assigned Labour</label><select id="assignedLabourSelect"><option value="">-- None --</option></select></div>
+                <div class="field"><label>Action Required</label><input type="text" id="actionInput" readonly value="ADD DETAILS IN THE COMMENT SECTION"></div>
+                <div class="field"><label>Solve By</label><input type="datetime-local" id="solveByInput"></div>
+                <div class="field"><label>Duration (hours)</label><input type="number" id="durationHoursInput" step="0.5" min="0.5" value="1"></div>
+            </div>
+            <div class="prep-queue-container">
+                <div class="prep-queue-toolbar">
+                    <label>Filter by Date:</label>
+                    <input type="date" id="prepQueueDateFilter">
+                    <label>Response Type:</label>
+                    <select id="responseTypeFilter"><option value="All">All</option><option>General</option><option>Complaint</option><option>Follow-up</option><option>Urgent</option></select>
+                    <label>Token #:</label>
+                    <input type="text" id="tokenNumberFilter" placeholder="e.g., T-123" style="width:120px;">
+                    <button id="copyQueueTableBtn" class="small">📸 Copy as Image</button>
+                    <button id="downloadQueueTableBtn" class="small">💾 Download Image</button>
+                </div>
+                <div id="tokenSearchMessage" style="margin-bottom:12px;display:none;"></div>
+                <div class="prep-queue-table-wrapper">
+                    <table class="prep-queue-table">
+                        <thead><tr><th>Token #</th><th>Customer</th><th>Solve By</th><th>Assigned Employee</th><th>Employee Photo</th><th>Assigned Labour</th><th>Comments</th><th>Order Ref</th><th>Action Required</th><th>Status</th></tr></thead>
+                        <tbody id="prepQueueTbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOKENS VIEW -->
+    <div id="tokensView" class="view-container hidden">
+        <div class="view-header">
+            <button id="backFromTokensBtn" class="small">← Back</button>
+            <h1>🎫 TOKEN QUEUE</h1>
+            <span class="live-clock" id="tokensClock"></span>
+        </div>
+        <div class="token-content">
+            <div class="token-display-card">
+                <div class="token-display-title">⚠️ PENDING TOKENS (within threshold)</div>
+                <div class="token-marquee-outer" id="tokenMarqueeOuter">
+                    <div class="token-marquee-inner" id="tokenMarqueeInner"></div>
+                </div>
+            </div>
+            <div class="scroll-controls">
+                <div class="control-group"><span>📜 HORIZONTAL</span><button id="horizToggleBtn">⏸️</button><button id="horizLeftBtn">◀</button><button id="horizRightBtn">▶</button><button id="horizResetBtn">⟳</button><span id="horizStatus">Auto ON</span></div>
+                <div class="control-group"><span>⬇️ VERTICAL</span><button id="vertToggleBtn">⏸️</button><button id="vertUpBtn">▲</button><button id="vertDownBtn">▼</button><button id="vertResetBtn">⟳</button><span id="vertStatus">Auto ON</span></div>
+            </div>
+            <div class="token-split">
+                <div class="token-left-panel">
+                    <button id="addTokenBtn" class="small" style="align-self:flex-start;margin-bottom:10px;">➕ Add Empty Token</button>
+                    <div class="token-table-wrapper" id="tokenTableWrapper">
+                        <table class="token-table">
+                            <thead><tr><th style="width:8%;">Token#</th><th style="width:9%;">Customer</th><th style="width:5%;">Urg.</th><th style="width:10%;">Employee</th><th style="width:10%;">Labour</th><th style="width:12%;">Completion</th><th style="width:12%;">Comment</th><th style="width:9%;">Status</th><th style="width:6%;">Mute</th><th style="width:6%;">Dur(h)</th><th style="width:13%;">Actions</th></tr></thead>
+                            <tbody id="tokenTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="token-right-panel">
+                    <div class="token-additional-scroll-outer" id="additionalScrollOuter">
+                        <div class="token-additional-scroll-inner" id="additionalScrollInner"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MARK ATTENDANCE VIEW -->
+    <div id="markAttendanceView" class="view-container hidden">
+        <div class="view-header">
+            <button id="backFromMarkAttendanceBtn" class="small">← Back</button>
+            <h1>📌 MARK ATTENDANCE</h1>
+        </div>
+        <div class="mark-attendance-content">
+            <input type="text" id="scanInput" placeholder="Scan Employee ID or Labour ID..." autocomplete="off">
+            <div id="scanFeedback" class="scan-feedback"></div>
+            <div id="todayScannedList"></div>
+        </div>
+    </div>
+
+    <!-- SETTINGS VIEW -->
+    <div id="settingsView" class="view-container hidden">
+        <div class="view-header">
+            <button id="backFromSettingsBtn" class="small">← Back</button>
+            <h1>⚙️ Settings</h1>
+        </div>
+        <div style="padding:20px;overflow-y:auto;flex:1;">
+            <div class="cloud-settings-panel">
+                <h3>☁️ Cloud Sync + Realtime (Required)</h3>
+                <p style="color:#b71c1c;font-size:0.85rem;margin-top:0;">⚠️ All data operations require a connected Supabase cloud. Configure and save before using the app.</p>
+                <div class="field"><label>Cloud URL</label><input type="text" id="cloudUrlInput" placeholder="https://your-project.supabase.co"></div>
+                <div class="field"><label>Cloud Anon Key</label><input type="password" id="cloudAnonKeyInput" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."></div>
+                <div style="display:flex;gap:12px;margin-top:15px;flex-wrap:wrap;">
+                    <button id="testCloudBtn" class="small">🔌 Test Connection</button>
+                    <button id="saveCloudBtn" class="small" style="background:#0d47a1;">💾 Save &amp; Enable Sync</button>
+                    <button id="clearCloudBtn" class="small" style="background:#666;">🗑️ Clear Credentials</button>
+                </div>
+                <div id="cloudConnStatus" class="conn-status"></div>
+                <p style="font-size:0.7rem;margin-top:12px;color:#555;">After saving, realtime sync will be active. Changes made elsewhere appear instantly.</p>
+            </div>
+            <div class="field"><label>Token Alert Threshold (hours)</label><input type="number" id="thresholdHoursInput" min="1" value="4"></div>
+            <div class="field" style="margin-top:20px;"><label>Voice Interval (seconds)</label><input type="number" id="voiceIntervalInput" min="5" value="30"></div>
+            <button id="saveSettingsBtn" class="small" style="margin-top:20px;">💾 Save App Settings</button>
+        </div>
+    </div>
+
+</div><!-- end app-wrapper -->
+
+<!-- ATTENDANCE MODAL -->
+<div id="attendanceModal" class="modal-overlay hidden">
+    <div class="modal-box">
+        <h2>Edit Attendance</h2>
+        <div class="field"><label>In Time</label><input type="time" id="modalInTime"></div>
+        <div class="field"><label>Out Time</label><input type="time" id="modalOutTime"></div>
+        <div class="field"><label>Status</label><select id="modalStatus"><option value="present">Present</option><option value="halfday">Half Day</option><option value="absent">Absent</option></select></div>
+        <div class="field"><label>Hours</label><input type="number" id="modalHours" step="0.25" min="0" placeholder="Auto-calculated"></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">
+            <button id="modalSaveBtn" class="small">💾 Save</button>
+            <button id="modalCancelBtn" class="small">✖ Cancel</button>
+        </div>
+    </div>
+</div>
+
+<!-- PASSWORD MODAL -->
+<div id="passwordModal" class="modal-overlay hidden">
+    <div class="modal-box" style="width:360px;">
+        <h2>🔐 Enter Password</h2>
+        <input type="password" id="passwordInput" placeholder="Password" autocomplete="off" style="margin-bottom:15px;">
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button id="passwordCancelBtn" class="small">Cancel</button>
+            <button id="passwordOkBtn" class="small">OK</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// ============================================================
+// CDN GLOBALS
+// ============================================================
+const { createClient } = window.supabase;
+
+// ============================================================
+// CLOUD GUARD — ALL WRITE OPS CHECK THIS FIRST
+// ============================================================
+function requireCloud() {
+    if (!cloudClient || !isCloudOnline) {
+        showToast('❌ Cloud not connected. Go to ⚙️ Settings and configure Supabase first.', true);
+        return false;
+    }
+    return true;
+}
+
+// ============================================================
+// STORAGE KEYS
+// ============================================================
+const STORAGE_KEY            = 'whatsapp_link';
+const TOKENS_STORAGE         = 'tokens_data_v27';
+const SETTINGS_STORAGE       = 'settings_data';
+const EMPLOYEES_STORAGE      = 'employees_data_v27';
+const ATTENDANCE_STORAGE     = 'attendance_records_v27';
+const LABOURS_STORAGE        = 'labours_data_v27';
+const LABOUR_ATTENDANCE_STORAGE = 'labour_attendance_v27';
+const CLOUD_CREDS_STORAGE    = 'cloud_credentials';
+const DEFAULT_LINK           = 'https://web.whatsapp.com';
+
+// ============================================================
+// STATE
+// ============================================================
+let settings = { voiceInterval: 30, thresholdHours: 4 };
+let employees = [], tokens = [], labours = [];
+let employeeAttendance = {}, labourAttendance = {};
+let vertAuto = true, vertScrollInterval = null;
+let horizAuto = true, horizScrollId = null, horizPaused = false, horizOffset = 0, horizSpeed = 0.35;
+let additionalScrollId = null, additionalPaused = false, additionalAuto = true;
+let liveTimerInterval = null, alertInterval = null;
+let cloudClient = null, isCloudOnline = false, syncInProgress = false;
+let realtimeSubscriptions = [], importing = false, ignoreSyncUntil = 0;
+const INSTANCE_ID = 'inst_' + Math.random().toString(36).substr(2, 9);
+let syncDebounceTimer = null, isSyncingFromRemote = false, broadcastChannel = null;
+let passwordResolve = null;
+let currentModalTarget = null;
+
+// ============================================================
+// DOM REFS
+// ============================================================
+const landingPage             = document.getElementById('landingPage');
+const whatsappView            = document.getElementById('whatsappView');
+const responderView           = document.getElementById('responderView');
+const tokensView              = document.getElementById('tokensView');
+const settingsView            = document.getElementById('settingsView');
+const employeesView           = document.getElementById('employeesView');
+const markAttendanceView      = document.getElementById('markAttendanceView');
+const tokenTableWrapper       = document.getElementById('tokenTableWrapper');
+const tokenTableBody          = document.getElementById('tokenTableBody');
+const tokenMarqueeInner       = document.getElementById('tokenMarqueeInner');
+const assignedToSelect        = document.getElementById('assignedToSelect');
+const assignedLabourSelect    = document.getElementById('assignedLabourSelect');
+const additionalScrollOuter   = document.getElementById('additionalScrollOuter');
+const additionalScrollInner   = document.getElementById('additionalScrollInner');
+const scanInput               = document.getElementById('scanInput');
+const scanFeedback            = document.getElementById('scanFeedback');
+const todayScannedList        = document.getElementById('todayScannedList');
+const attendanceMonthInput    = document.getElementById('attendanceMonth');
+const labourAttendanceMonthInput = document.getElementById('labourAttendanceMonth');
+const empAvailabilityHint     = document.getElementById('empAvailabilityHint');
+const prepQueueTbody          = document.getElementById('prepQueueTbody');
+const prepQueueDateFilter     = document.getElementById('prepQueueDateFilter');
+const responseTypeFilter      = document.getElementById('responseTypeFilter');
+const tokenNumberFilter       = document.getElementById('tokenNumberFilter');
+const durationHoursInput      = document.getElementById('durationHoursInput');
+const solveByInput            = document.getElementById('solveByInput');
+const modal                   = document.getElementById('attendanceModal');
+const modalInTime             = document.getElementById('modalInTime');
+const modalOutTime            = document.getElementById('modalOutTime');
+const modalStatus             = document.getElementById('modalStatus');
+const modalHours              = document.getElementById('modalHours');
+const passwordModal           = document.getElementById('passwordModal');
+const passwordInput           = document.getElementById('passwordInput');
+const cloudUrlInput           = document.getElementById('cloudUrlInput');
+const cloudAnonKeyInput       = document.getElementById('cloudAnonKeyInput');
+const cloudConnStatus         = document.getElementById('cloudConnStatus');
+const syncStatusBadge         = document.getElementById('syncStatusBadge');
+const cloudDot                = document.getElementById('cloudDot');
+const cloudRequiredBanner     = document.getElementById('cloudRequiredBanner');
+
+// ============================================================
+// UTILITIES
+// ============================================================
+function showToast(msg, isError = false) {
+    const t = document.createElement('div');
+    t.className = 'toast-notification';
+    t.textContent = msg;
+    if (isError) t.style.background = '#c62828';
+    document.body.appendChild(t);
+    setTimeout(() => { if (t.parentNode) t.parentNode.removeChild(t); }, 3500);
+}
+function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]));
+}
+function generateTokenId() {
+    let id;
+    do { id = 'T-' + Math.floor(Math.random() * 900 + 100).toString(); }
+    while (tokens.some(t => t.id === id));
+    return id;
+}
+function getSavedLink() { let l = localStorage.getItem(STORAGE_KEY); if (!l) { l = DEFAULT_LINK; localStorage.setItem(STORAGE_KEY, l); } return l; }
+function saveLink(url) { localStorage.setItem(STORAGE_KEY, url.trim()); }
+function clearLink() { localStorage.setItem(STORAGE_KEY, DEFAULT_LINK); }
+function normalizeUrl(url) { url = url.trim(); if (!/^https?:\/\//i.test(url)) url = 'https://' + url; return url; }
+function saveExcelToDownloads(wb, filename) { XLSX.writeFile(wb, filename); showToast('File downloaded: ' + filename); }
+function createWorkbookAndWrite(rows, sheetName, filename) { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{}]), sheetName); saveExcelToDownloads(wb, filename); }
+function priorityToUrgency(p) { return { Critical: 1, High: 2, Medium: 3, Low: 4 }[p] || 3; }
+function urgencyToPriority(u) { return { 1: 'Critical', 2: 'High', 3: 'Medium', 4: 'Low' }[u] || 'Unknown'; }
+
+// ============================================================
+// LOCAL TIME HELPERS
+// ============================================================
+function parseLocalISO(s) {
+    if (!s) return null;
+    const [dp, tp] = s.split('T');
+    if (!dp || !tp) return null;
+    const [yr, mo, dy] = dp.split('-').map(Number);
+    const [hr, mi, se] = tp.split(':').map(Number);
+    return new Date(yr, mo - 1, dy, hr, mi, se || 0);
+}
+function localDateTimeToISO(ldt) {
+    if (!ldt) return null;
+    const d = new Date(ldt);
+    if (isNaN(d.getTime())) return null;
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}T${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;
+}
+function isoToLocalDateTime(s) {
+    if (!s) return '';
+    const parts = s.split('T');
+    if (parts.length < 2) return '';
+    const dp = parts[0];
+    let tp = parts[1].split('.')[0];
+    if (tp.length === 5) tp += ':00';
+    const [yr, mo, dy] = dp.split('-');
+    const [hr, mi] = tp.split(':');
+    return `${yr}-${mo}-${dy}T${hr}:${mi}`;
+}
+function formatLocalDateTimeDisplay(s) {
+    if (!s) return '—';
+    const d = parseLocalISO(s);
+    if (!d || isNaN(d.getTime())) return '—';
+    return d.toLocaleString();
+}
+
+// ============================================================
+// CLOUD SYNC SETUP
+// ============================================================
+function scheduleSyncFromCloud() {
+    if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
+    syncDebounceTimer = setTimeout(async () => {
+        if (syncInProgress || importing || Date.now() < ignoreSyncUntil) return;
+        await fullSyncFromCloud();
+    }, 300);
+}
+
+async function pushTableToCloud(tableName) {
+    if (!cloudClient || !isCloudOnline || isSyncingFromRemote || importing) return;
+    try {
+        if (tableName === 'employees')  await pushEmployeesToCloud(employees);
+        else if (tableName === 'labours')   await pushLaboursToCloud(labours);
+        else if (tableName === 'tokens')    await pushTokensToCloud(tokens);
+        else if (tableName === 'settings')  await pushSettingsToCloud(settings);
+        if (broadcastChannel) broadcastChannel.send({ type: 'broadcast', event: 'data_changed', payload: { table: tableName, sender: INSTANCE_ID, ts: Date.now() } });
+    } catch (err) { console.error('pushTableToCloud error:', err); }
+}
+
+async function pushAttendanceRecordToCloud(type, name, yearMonth, day, rec) {
+    if (!cloudClient || !isCloudOnline || isSyncingFromRemote || importing) return;
+    try {
+        if (type === 'employee') {
+            await pushAttendance('employee_attendance', { employee_name: name, year_month: yearMonth, day: parseInt(day), status: rec.status, in_time: rec.inTime || null, out_time: rec.outTime || null, hours: rec.hours || null }, 'employee_name,year_month,day');
+        } else {
+            await pushAttendance('labour_attendance', { labour_name: name, year_month: yearMonth, day: parseInt(day), status: rec.status, in_time: rec.inTime || null, out_time: rec.outTime || null, hours: rec.hours || null }, 'labour_name,year_month,day');
+        }
+        if (broadcastChannel) broadcastChannel.send({ type: 'broadcast', event: 'data_changed', payload: { table: type === 'employee' ? 'employee_attendance' : 'labour_attendance', sender: INSTANCE_ID, ts: Date.now() } });
+    } catch (err) { console.error('pushAttendanceRecordToCloud:', err); }
+}
+
+function setupBroadcastChannel() {
+    if (!cloudClient || !isCloudOnline) return;
+    if (broadcastChannel) { try { broadcastChannel.unsubscribe(); } catch (e) {} }
+    broadcastChannel = cloudClient.channel('app_broadcast', { config: { broadcast: { self: false } } });
+    broadcastChannel.on('broadcast', { event: 'data_changed' }, (payload) => {
+        if (payload.payload && payload.payload.sender === INSTANCE_ID) return;
+        scheduleSyncFromCloud();
+    }).subscribe();
+}
+
+function unsubscribeAllRealtime() {
+    for (const sub of realtimeSubscriptions) { try { sub.unsubscribe(); } catch (e) {} }
+    realtimeSubscriptions = [];
+}
+
+async function setupRealtimeSubscriptions() {
+    if (!cloudClient || !isCloudOnline) return;
+    unsubscribeAllRealtime();
+    for (const table of ['employees','labours','tokens','employee_attendance','labour_attendance','settings']) {
+        const sub = cloudClient.channel(`realtime_pg:${table}`).on('postgres_changes', { event: '*', schema: 'public', table }, scheduleSyncFromCloud).subscribe();
+        realtimeSubscriptions.push(sub);
+    }
+    setupBroadcastChannel();
+}
+
+function updateSyncStatusBadge() {
+    if (cloudClient && isCloudOnline) {
+        syncStatusBadge.textContent = '✅ Cloud Sync (Active + Realtime)';
+        syncStatusBadge.style.color = '#2e7d32';
+        cloudDot.className = 'status-dot-live';
+        cloudRequiredBanner.classList.add('hidden');
+    } else if (cloudClient && !isCloudOnline) {
+        syncStatusBadge.textContent = '⚠️ Cloud unreachable';
+        syncStatusBadge.style.color = '#ed6c02';
+        cloudDot.className = 'status-dot-offline';
+        cloudRequiredBanner.classList.remove('hidden');
+    } else {
+        syncStatusBadge.textContent = '🔌 Cloud not configured';
+        syncStatusBadge.style.color = '#9e9e9e';
+        cloudDot.className = 'status-dot-offline';
+        cloudRequiredBanner.classList.remove('hidden');
+    }
+    document.getElementById('statusMessage').textContent = (cloudClient && isCloudOnline) ? '✅ System Ready' : '⚙️ Configure Cloud in Settings';
+}
+
+function loadCloudCredentials() {
+    const creds = localStorage.getItem(CLOUD_CREDS_STORAGE);
+    if (creds) { try { const { url, anonKey } = JSON.parse(creds); cloudUrlInput.value = url; cloudAnonKeyInput.value = anonKey; return { url, anonKey }; } catch (e) {} }
+    return null;
+}
+function saveCloudCredentials(url, anonKey) { localStorage.setItem(CLOUD_CREDS_STORAGE, JSON.stringify({ url, anonKey })); }
+function clearCloudCredentials() {
+    localStorage.removeItem(CLOUD_CREDS_STORAGE);
+    cloudUrlInput.value = ''; cloudAnonKeyInput.value = '';
+    cloudClient = null; isCloudOnline = false;
+    updateSyncStatusBadge(); unsubscribeAllRealtime();
+    if (broadcastChannel) { try { broadcastChannel.unsubscribe(); } catch (e) {} broadcastChannel = null; }
+}
+async function testCloudConnectionRaw(url, anonKey) {
+    try { const tc = createClient(url, anonKey); const { error } = await tc.from('settings').select('id').limit(1); return !error; } catch (e) { return false; }
+}
+async function initCloudClient() {
+    const creds = loadCloudCredentials();
+    if (!creds || !creds.url || !creds.anonKey) { cloudClient = null; isCloudOnline = false; updateSyncStatusBadge(); return false; }
+    try {
+        cloudClient = createClient(creds.url, creds.anonKey);
+        const { error } = await cloudClient.from('settings').select('id').limit(1);
+        if (error) throw error;
+        isCloudOnline = true; updateSyncStatusBadge();
+        await setupRealtimeSubscriptions(); return true;
+    } catch (err) { console.error('Cloud init failed:', err); cloudClient = null; isCloudOnline = false; updateSyncStatusBadge(); return false; }
+}
+
+// ============================================================
+// CLOUD DATA OPS
+// ============================================================
+async function fetchEmployeesFromCloud()  { if (!cloudClient||!isCloudOnline) return null; const {data,error}=await cloudClient.from('employees').select('*'); if(error) return null; return data.map(e=>({id:e.id,name:e.name,shift:e.shift,photo:e.photo})); }
+async function pushEmployeesToCloud(arr)  { if (!cloudClient||!isCloudOnline) return false; const {error}=await cloudClient.from('employees').upsert(arr,{onConflict:'id'}); return !error; }
+async function fetchLaboursFromCloud()    { if (!cloudClient||!isCloudOnline) return null; const {data,error}=await cloudClient.from('labours').select('*'); if(error) return null; return data.map(l=>({id:l.id,name:l.name,shift:l.shift,employeeName:l.employee_name,photo:l.photo})); }
+async function pushLaboursToCloud(arr)    { if (!cloudClient||!isCloudOnline) return false; const mapped=arr.map(l=>({id:l.id,name:l.name,shift:l.shift,employee_name:l.employeeName,photo:l.photo})); const {error}=await cloudClient.from('labours').upsert(mapped,{onConflict:'id'}); return !error; }
+async function fetchTokensFromCloud()     { if (!cloudClient||!isCloudOnline) return null; const {data,error}=await cloudClient.from('tokens').select('*'); if(error) return null; return data.map(t=>({id:t.id,customer:t.customer,urgency:t.urgency,assignedTo:t.assigned_to,assignedLabour:t.assigned_labour,completionTime:t.completion_time,comment:t.comment,status:t.status,muted:t.muted,duration_hours:t.duration_hours,order_ref:t.order_ref,action_required:t.action_required,response_type:t.response_type,busy_start:t.busy_start,busy_end:t.busy_end})); }
+async function pushTokensToCloud(arr)     { if (!cloudClient||!isCloudOnline) return false; const mapped=arr.map(t=>({id:t.id,customer:t.customer,urgency:t.urgency,assigned_to:t.assignedTo,assigned_labour:t.assignedLabour,completion_time:t.completionTime,comment:t.comment,status:t.status,muted:t.muted,duration_hours:t.duration_hours,order_ref:t.order_ref,action_required:t.action_required,response_type:t.response_type,busy_start:t.busy_start,busy_end:t.busy_end})); const {error}=await cloudClient.from('tokens').upsert(mapped,{onConflict:'id'}); return !error; }
+async function deleteTokenFromCloud(id)   { if (!cloudClient||!isCloudOnline) return false; const {error}=await cloudClient.from('tokens').delete().eq('id',id); return !error; }
+async function deleteEmployeeFromCloud(id){ if (!cloudClient||!isCloudOnline) return false; const {error}=await cloudClient.from('employees').delete().eq('id',id); return !error; }
+async function deleteLabourFromCloud(id)  { if (!cloudClient||!isCloudOnline) return false; const {error}=await cloudClient.from('labours').delete().eq('id',id); return !error; }
+async function fetchAttendance(tableName, nameField) { if (!cloudClient||!isCloudOnline) return null; const {data,error}=await cloudClient.from(tableName).select('*'); if(error) return null; const result={}; for(const row of data){const key=`${row[nameField]}_${row.year_month}`;if(!result[key])result[key]={};result[key][row.day]={status:row.status,inTime:row.in_time,outTime:row.out_time,hours:row.hours};} return result; }
+async function pushAttendance(tableName, record, conflictCol) { if (!cloudClient||!isCloudOnline) return false; const {error}=await cloudClient.from(tableName).upsert(record,{onConflict:conflictCol}); return !error; }
+async function fetchSettingsFromCloud()   { if (!cloudClient||!isCloudOnline) return null; const {data,error}=await cloudClient.from('settings').select('*').eq('id',1).single(); if(error) return null; return {thresholdHours:data.threshold_hours,voiceInterval:data.voice_interval}; }
+async function pushSettingsToCloud(s)     { if (!cloudClient||!isCloudOnline) return false; const {error}=await cloudClient.from('settings').upsert({id:1,threshold_hours:s.thresholdHours,voice_interval:s.voiceInterval,updated_at:new Date()}); return !error; }
+async function fetchEmployeeWorkDetailsFromCloud() { if (!cloudClient||!isCloudOnline) return null; const {data,error}=await cloudClient.from('employee_work_details').select('*').order('employee_name',{ascending:true}).order('date',{ascending:true}); if(error) return null; return data; }
+
+// ============================================================
+// SAVE HELPERS — ALL REQUIRE CLOUD
+// ============================================================
+async function saveEmployees(emps) {
+    if (!requireCloud()) return;
+    localStorage.setItem(EMPLOYEES_STORAGE, JSON.stringify(emps));
+    await pushTableToCloud('employees');
+}
+async function saveTokens(toks) {
+    if (!requireCloud()) return;
+    localStorage.setItem(TOKENS_STORAGE, JSON.stringify(toks));
+    await pushTableToCloud('tokens');
+}
+async function saveLabours(labs) {
+    if (!requireCloud()) return;
+    localStorage.setItem(LABOURS_STORAGE, JSON.stringify(labs));
+    await pushTableToCloud('labours');
+}
+async function saveAttendanceRecord(type, name, yearMonth, day, rec) {
+    if (!requireCloud()) return;
+    if (type === 'employee') {
+        employeeAttendance[`${name}_${yearMonth}`] = employeeAttendance[`${name}_${yearMonth}`] || {};
+        employeeAttendance[`${name}_${yearMonth}`][day] = rec;
+        localStorage.setItem(ATTENDANCE_STORAGE, JSON.stringify(employeeAttendance));
+        await pushAttendanceRecordToCloud('employee', name, yearMonth, day, rec);
+    } else {
+        labourAttendance[`${name}_${yearMonth}`] = labourAttendance[`${name}_${yearMonth}`] || {};
+        labourAttendance[`${name}_${yearMonth}`][day] = rec;
+        localStorage.setItem(LABOUR_ATTENDANCE_STORAGE, JSON.stringify(labourAttendance));
+        await pushAttendanceRecordToCloud('labour', name, yearMonth, day, rec);
+    }
+}
+
+// ============================================================
+// DATA LOAD / MIGRATE
+// ============================================================
+function getTokens()          { return JSON.parse(localStorage.getItem(TOKENS_STORAGE)          || '[]'); }
+function getEmployees()       { return JSON.parse(localStorage.getItem(EMPLOYEES_STORAGE)       || '[]'); }
+function getLabours()         { return JSON.parse(localStorage.getItem(LABOURS_STORAGE)         || '[]'); }
+function getAttendance()      { return JSON.parse(localStorage.getItem(ATTENDANCE_STORAGE)      || '{}'); }
+function getLabourAttendance(){ return JSON.parse(localStorage.getItem(LABOUR_ATTENDANCE_STORAGE)|| '{}'); }
+
+function migrateTokens() {
+    let changed = false;
+    for (const t of tokens) {
+        if (t.duration_hours===undefined){t.duration_hours=1;changed=true;}
+        if (t.muted===undefined){t.muted=false;changed=true;}
+        if (t.status===undefined){t.status='pending';changed=true;}
+        if (t.order_ref===undefined){t.order_ref='';changed=true;}
+        if (t.action_required===undefined){t.action_required='';changed=true;}
+        if (t.response_type===undefined){t.response_type='General';changed=true;}
+        if (t.comment===undefined){t.comment='';changed=true;}
+        if (t.customer===undefined){t.customer='';changed=true;}
+        if (t.assignedTo===undefined){t.assignedTo='';changed=true;}
+        if (t.assignedLabour===undefined){t.assignedLabour='';changed=true;}
+        if (t.completionTime===undefined){t.completionTime='';changed=true;}
+        if (t.assignedLabour&&!t.assignedTo){t.assignedLabour='';changed=true;}
+        if (t.completionTime&&t.duration_hours&&(!t.busy_start||!t.busy_end)) {
+            const end=new Date(t.completionTime),start=new Date(end.getTime()-t.duration_hours*3600000);
+            t.busy_start=start.toISOString();t.busy_end=end.toISOString();changed=true;
+        }
+    }
+    if (changed) localStorage.setItem(TOKENS_STORAGE, JSON.stringify(tokens));
+}
+function loadAllLocalData() {
+    employees         = getEmployees();
+    tokens            = getTokens();
+    labours           = getLabours();
+    employeeAttendance= getAttendance();
+    labourAttendance  = getLabourAttendance();
+    const s = localStorage.getItem(SETTINGS_STORAGE);
+    if (s) { try { settings = JSON.parse(s); } catch(e){} }
+    document.getElementById('thresholdHoursInput').value = settings.thresholdHours;
+    document.getElementById('voiceIntervalInput').value  = settings.voiceInterval;
+    migrateTokens();
+    for (const l of labours)   { if (!l.employeeName) l.employeeName=''; if (!l.shift) l.shift='morning'; }
+    for (const e of employees) { if (!e.shift) e.shift='morning'; }
+}
+
+async function fullSyncFromCloud() {
+    if (syncInProgress) return;
+    syncInProgress = true; isSyncingFromRemote = true;
+    try {
+        const ce = await fetchEmployeesFromCloud(); if (ce) { employees=ce; localStorage.setItem(EMPLOYEES_STORAGE,JSON.stringify(ce)); }
+        const cl = await fetchLaboursFromCloud();   if (cl) { labours=cl;   localStorage.setItem(LABOURS_STORAGE,JSON.stringify(cl)); }
+        const ct = await fetchTokensFromCloud();    if (ct) { tokens=ct;    localStorage.setItem(TOKENS_STORAGE,JSON.stringify(ct)); }
+        const ca = await fetchAttendance('employee_attendance','employee_name'); if (ca) { employeeAttendance=ca; localStorage.setItem(ATTENDANCE_STORAGE,JSON.stringify(ca)); }
+        const cla= await fetchAttendance('labour_attendance','labour_name');     if (cla){ labourAttendance=cla;  localStorage.setItem(LABOUR_ATTENDANCE_STORAGE,JSON.stringify(cla)); }
+        const cs = await fetchSettingsFromCloud();  if (cs) { settings=cs;  localStorage.setItem(SETTINGS_STORAGE,JSON.stringify(cs)); document.getElementById('thresholdHoursInput').value=cs.thresholdHours; document.getElementById('voiceIntervalInput').value=cs.voiceInterval; }
+        migrateTokens(); renderAll();
+    } catch(err) { console.error(err); showToast('Sync failed: '+err.message,true); }
+    finally { syncInProgress=false; isSyncingFromRemote=false; }
+}
+
+// ============================================================
+// SHIFT / ATTENDANCE HELPERS
+// ============================================================
+function getShiftStartDateForEmployee(empName, ref=new Date()) {
+    const emp=employees.find(e=>e.name===empName);
+    if (!emp||emp.shift==='morning'){const d=new Date(ref);d.setHours(0,0,0,0);return d;}
+    const d=new Date(ref);if(ref.getHours()<7)d.setDate(d.getDate()-1);d.setHours(0,0,0,0);return d;
+}
+function getShiftStartDateForLabour(labName, ref=new Date()) {
+    const lab=labours.find(l=>l.name===labName);
+    if (!lab||lab.shift==='morning'){const d=new Date(ref);d.setHours(0,0,0,0);return d;}
+    const d=new Date(ref);if(ref.getHours()<7)d.setDate(d.getDate()-1);d.setHours(0,0,0,0);return d;
+}
+function isEmployeePresentToday(n) { const sd=getShiftStartDateForEmployee(n),ym=`${sd.getFullYear()}-${String(sd.getMonth()+1).padStart(2,'0')}`,d=sd.getDate(),r=(employeeAttendance[`${n}_${ym}`]||{})[d]; return r&&r.status!=='absent'; }
+function isEmployeeOutToday(n)     { const sd=getShiftStartDateForEmployee(n),ym=`${sd.getFullYear()}-${String(sd.getMonth()+1).padStart(2,'0')}`,d=sd.getDate(),r=(employeeAttendance[`${n}_${ym}`]||{})[d]; return r&&r.status==='present'&&r.outTime&&r.outTime.trim()!==''; }
+function isLabourPresentToday(n)   { const sd=getShiftStartDateForLabour(n),ym=`${sd.getFullYear()}-${String(sd.getMonth()+1).padStart(2,'0')}`,d=sd.getDate(),r=(labourAttendance[`${n}_${ym}`]||{})[d]; return r&&r.status!=='absent'; }
+function isLabourOutToday(n)       { const sd=getShiftStartDateForLabour(n),ym=`${sd.getFullYear()}-${String(sd.getMonth()+1).padStart(2,'0')}`,d=sd.getDate(),r=(labourAttendance[`${n}_${ym}`]||{})[d]; return r&&r.status==='present'&&r.outTime&&r.outTime.trim()!==''; }
+function isWithinShiftHours(n)     { const emp=employees.find(e=>e.name===n); if(!emp)return false; const h=new Date().getHours(); return emp.shift==='morning'?(h>=7&&h<=19):(h>=19||h<=7); }
+function isLabourWithinShiftHours(n){ const lab=labours.find(l=>l.name===n); if(!lab)return false; const h=new Date().getHours(); return lab.shift==='morning'?(h>=7&&h<=19):(h>=19||h<=7); }
+function isTimeInShift(h,shift)    { return shift==='morning'?(h>=7&&h<=19):(h>=19||h<=7); }
+function getEmployeeShift(n)       { const e=employees.find(e=>e.name===n); return e?e.shift:'morning'; }
+function getLabourShift(n)         { const l=labours.find(l=>l.name===n); return l?l.shift:'morning'; }
+function isCompletedTokenOlderThan24h(t){ if(t.status!=='completed'||!t.completionTime)return false; const dl=parseLocalISO(t.completionTime); return dl&&dl<new Date(Date.now()-86400000); }
+
+function unassignLaboursOfOutEmployees() {
+    let changed=false;
+    for(const lab of labours){if(lab.employeeName&&isEmployeeOutToday(lab.employeeName)){lab.employeeName='';changed=true;showToast(`Labour ${lab.name} unassigned — supervisor marked out.`);}}
+    if(changed){saveLabours(labours);renderAll();}
+}
+
+// ============================================================
+// BUSY INTERVAL HELPERS
+// ============================================================
+function getBusyIntervalForDateLocal(token, targetDate) {
+    if (!token.completionTime) return null;
+    const end=parseLocalISO(token.completionTime); if (!end) return null;
+    const start=new Date(end.getTime()-(token.duration_hours||1)*3600000);
+    const dayStart=new Date(targetDate);dayStart.setHours(0,0,0,0);
+    const dayEnd=new Date(dayStart);dayEnd.setDate(dayEnd.getDate()+1);
+    if (end<dayStart||end>=dayEnd) return null;
+    const cs=start<dayStart?dayStart:start, ce=end>dayEnd?dayEnd:end;
+    if (cs>=ce) return null;
+    return {start:cs,end:ce};
+}
+function getAllEmployeeBusyIntervalsForDate(n,td){ if(!isEmployeePresentToday(n)||isEmployeeOutToday(n))return[]; return tokens.filter(t=>t.assignedTo===n).map(t=>getBusyIntervalForDateLocal(t,td)).filter(Boolean); }
+function getAllLabourBusyIntervalsForDate(n,td)  { if(!isLabourPresentToday(n)||isLabourOutToday(n))return[];  return tokens.filter(t=>t.assignedLabour===n).map(t=>getBusyIntervalForDateLocal(t,td)).filter(Boolean); }
+function getActiveEmployeeBusyIntervals(n){ if(!isEmployeePresentToday(n)||isEmployeeOutToday(n))return[]; return tokens.filter(t=>t.assignedTo===n&&t.status!=='completed').map(t=>getBusyIntervalForDateLocal(t,getShiftStartDateForEmployee(n))).filter(Boolean); }
+function getActiveLabourBusyIntervals(n)  { if(!isLabourPresentToday(n)||isLabourOutToday(n))return[];  return tokens.filter(t=>t.assignedLabour===n&&t.status!=='completed').map(t=>getBusyIntervalForDateLocal(t,getShiftStartDateForLabour(n))).filter(Boolean); }
+function formatBusyTimeSlots(ivs){ return ivs.map(iv=>`Busy from ${iv.start.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} to ${iv.end.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`); }
+function formatBusyTimeSlotsHTML(ivs){ if(!ivs.length)return''; return '<ul class="busy-intervals-list">'+ivs.map(iv=>`<li>Busy ${iv.start.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}–${iv.end.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</li>`).join('')+'</ul>'; }
+function formatBusyUntil(ivs){ if(!ivs.length)return''; const now=new Date(); let le=new Date(0); for(const iv of ivs)if(iv.end>now&&iv.end>le)le=iv.end; if(!le.getTime())return''; const dm=le-now,h=Math.floor(dm/3600000),m=Math.floor((dm%3600000)/60000); return `Busy until ${le.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} (${h}h ${m}m left)`; }
+function isEmployeeBusyDuring(n,s,e){ if(isEmployeeOutToday(n))return true; for(const iv of getActiveEmployeeBusyIntervals(n))if(s<iv.end&&e>iv.start)return true; return false; }
+function isLabourBusyDuring(n,s,e)  { if(isLabourOutToday(n))return true;   for(const iv of getActiveLabourBusyIntervals(n))if(s<iv.end&&e>iv.start)return true; return false; }
+function isTokenConflict(token, newEmp, newLab) {
+    const iv=getBusyIntervalForDateLocal(token,getShiftStartDateForEmployee(newEmp||token.assignedTo));
+    if(!iv)return false;
+    for(const other of tokens){
+        if(other.id===token.id||other.status==='completed')continue;
+        const oi=getBusyIntervalForDateLocal(other,getShiftStartDateForEmployee(newEmp||token.assignedTo));
+        if(!oi)continue;
+        if(newEmp&&other.assignedTo===newEmp&&iv.start<oi.end&&iv.end>oi.start)return true;
+        if(newLab&&other.assignedLabour===newLab&&iv.start<oi.end&&iv.end>oi.start)return true;
+    }
+    return false;
+}
+function wouldPendingConflict(token) {
+    const iv=getBusyIntervalForDateLocal(token,getShiftStartDateForEmployee(token.assignedTo));
+    if(!iv)return false;
+    for(const other of tokens){
+        if(other.id===token.id||other.status!=='pending')continue;
+        const oi=getBusyIntervalForDateLocal(other,getShiftStartDateForEmployee(token.assignedTo));
+        if(!oi)continue;
+        if(token.assignedTo&&other.assignedTo===token.assignedTo&&iv.start<oi.end&&iv.end>oi.start)return true;
+        if(token.assignedLabour&&other.assignedLabour===token.assignedLabour&&iv.start<oi.end&&iv.end>oi.start)return true;
+    }
+    return false;
+}
+function assignLabourToToken(token, labourName) {
+    if(!labourName){token.assignedLabour='';return true;}
+    if(!isLabourPresentToday(labourName)){showToast(`Labour "${labourName}" absent today.`,true);return false;}
+    if(isLabourOutToday(labourName)){showToast(`Labour "${labourName}" already left.`,true);return false;}
+    if(!token.assignedTo){showToast('Assign employee first.',true);return false;}
+    const empShift=getEmployeeShift(token.assignedTo),labShift=getLabourShift(labourName);
+    if(empShift!==labShift){showToast(`Shift mismatch: ${labourName}(${labShift}) vs ${token.assignedTo}(${empShift})`,true);return false;}
+    const labour=labours.find(l=>l.name===labourName);
+    if(labour&&labour.employeeName!==token.assignedTo){showToast(`Labour ${labourName} not assigned to ${token.assignedTo}`,true);return false;}
+    const compHour=token.completionTime?parseLocalISO(token.completionTime).getHours():new Date().getHours();
+    if(!isTimeInShift(compHour,labShift)){showToast('Labour not available at token time',true);return false;}
+    const iv=getBusyIntervalForDateLocal(token,getShiftStartDateForEmployee(token.assignedTo));
+    if(iv&&isLabourBusyDuring(labourName,iv.start,iv.end)){showToast('Labour busy during this token',true);return false;}
+    token.assignedLabour=labourName;return true;
+}
+function assignLabourToEmployee(labName, empName) {
+    const lab=labours.find(l=>l.name===labName),emp=employees.find(e=>e.name===empName);
+    if(!lab||!emp)return false;
+    if(!isEmployeePresentToday(empName)||isEmployeeOutToday(empName)){showToast(`Employee ${empName} cannot supervise today.`,true);return false;}
+    if(lab.shift!==emp.shift){showToast('Shift mismatch',true);return false;}
+    lab.employeeName=empName;saveLabours(labours);return true;
+}
+function unassignToken(tokenId){ const token=tokens.find(t=>t.id===tokenId); if(token){token.assignedTo='';token.assignedLabour='';saveTokens(tokens);showToast(`Token ${tokenId} unassigned`);renderAll();} }
+async function cleanupAfterEmployeeDelete(empName){ ignoreSyncUntil=Date.now()+5000; tokens.forEach(t=>{if(t.assignedTo===empName)t.assignedTo='';}); labours.forEach(l=>{if(l.employeeName===empName)l.employeeName='';}); await saveTokens(tokens);await saveLabours(labours); }
+async function cleanupAfterLabourDelete(labName) { ignoreSyncUntil=Date.now()+5000; tokens.forEach(t=>{if(t.assignedLabour===labName)t.assignedLabour='';}); await saveTokens(tokens); }
+function isEmployeeNameExists(n,excId=null){ return employees.some(e=>e.name.toLowerCase()===n.toLowerCase()&&e.id!==excId); }
+function isLabourNameExists(n,excId=null)  { return labours.some(l=>l.name.toLowerCase()===n.toLowerCase()&&l.id!==excId); }
+
+// ============================================================
+// EMPLOYEE WORK DETAILS
+// ============================================================
+async function addToEmployeeWorkDetails(token) {
+    if(!cloudClient||!isCloudOnline){console.warn('Cloud not online');return false;}
+    if(!token.assignedTo){showToast(`Token ${token.id} has no assigned employee.`,true);return false;}
+    if(!token.completionTime)return false;
+    const cd=parseLocalISO(token.completionTime);if(!cd||isNaN(cd.getTime()))return false;
+    const emp=employees.find(e=>e.name===token.assignedTo);if(!emp)return false;
+    const sd=getShiftStartDateForEmployee(emp.name,cd);
+    const ym=`${sd.getFullYear()}-${String(sd.getMonth()+1).padStart(2,'0')}`;
+    const dy=sd.getDate();
+    const att=(employeeAttendance[`${emp.name}_${ym}`]||{})[dy]||{status:'absent'};
+    const ivs=getAllEmployeeBusyIntervalsForDate(emp.name,sd);
+    const bi=ivs.length?ivs.map(iv=>`${iv.start.toLocaleTimeString()}-${iv.end.toLocaleTimeString()}`).join(', '):'';
+    const tfd=tokens.filter(t=>t.assignedTo===emp.name&&t.completionTime&&(()=>{const td=parseLocalISO(t.completionTime);return td&&getShiftStartDateForEmployee(emp.name,td).getTime()===sd.getTime();})());
+    const tth=tfd.reduce((s,t)=>s+(t.duration_hours||0),0);
+    const record={employee_name:emp.name,employee_id:emp.id,shift:emp.shift,date:sd.toISOString().slice(0,10),attendance_in_time:att.inTime||null,attendance_out_time:att.outTime||null,attendance_hours:att.hours||null,attendance_status:att.status||'absent',token_id:token.id,customer:token.customer||'',urgency:token.urgency,assigned_labour:token.assignedLabour||'',completion_time:token.completionTime,token_comment:token.comment||'',token_status:token.status,muted:token.muted,duration_hours:token.duration_hours,order_ref:token.order_ref||'',action_required:token.action_required||'',response_type:token.response_type||'General',busy_intervals:bi,total_token_hours_day:tth,total_working_hours_day:att.hours||0};
+    try { const {error}=await cloudClient.from('employee_work_details').insert(record).select(); if(error){showToast(`Work details insert failed: ${error.message}`,true);return false;} showToast(`Work details recorded for ${token.id}`);return true; }
+    catch(e){showToast(`Error: ${e.message}`,true);return false;}
+}
+
+// ============================================================
+// DROPDOWNS
+// ============================================================
+function populateEmployeeDropdown(sel, selected='', presentOnly=false, filterByTime=null) {
+    let src=presentOnly?employees.filter(e=>isEmployeePresentToday(e.name)):employees;
+    if(filterByTime){const h=new Date(filterByTime).getHours();src=src.filter(e=>isTimeInShift(h,e.shift));}
+    sel.innerHTML='<option value="">-- Select Employee --</option>';
+    for(const emp of src){
+        const opt=document.createElement('option');opt.value=emp.name;
+        let bt='';
+        if(isEmployeeOutToday(emp.name))bt=' (Out)';
+        else if(!isWithinShiftHours(emp.name))bt=' (Off duty)';
+        else{const ivs=getActiveEmployeeBusyIntervals(emp.name);bt=ivs.length?` (${formatBusyTimeSlots(ivs).join(', ')})`:' (Free now)';}
+        const ab=!isEmployeePresentToday(emp.name)?' (Absent)':'';
+        opt.textContent=`${emp.name}${bt}${ab}`;sel.appendChild(opt);
+    }
+    if(selected&&src.some(e=>e.name===selected))sel.value=selected;
+    if(empAvailabilityHint&&sel===assignedToSelect&&selected){
+        const emp=employees.find(e=>e.name===selected);
+        if(emp){if(isEmployeeOutToday(emp.name))empAvailabilityHint.textContent='Marked Out';else if(!isWithinShiftHours(emp.name))empAvailabilityHint.textContent='Off duty';else{const ivs=getActiveEmployeeBusyIntervals(emp.name);empAvailabilityHint.textContent=ivs.length?formatBusyTimeSlots(ivs).join(', '):'Free now';}empAvailabilityHint.style.display='inline-block';}
+        else empAvailabilityHint.style.display='none';
+    }
+}
+function populateLabourDropdownToken(sel, empName='', selectedLab='', filterByTime=null) {
+    if(!empName){sel.innerHTML='<option value="">-- None --</option>';sel.disabled=true;return;}
+    sel.disabled=false;
+    let filt=labours.filter(l=>l.employeeName===empName&&isLabourPresentToday(l.name));
+    if(filterByTime){const h=new Date(filterByTime).getHours();filt=filt.filter(l=>isTimeInShift(h,l.shift));}
+    sel.innerHTML='<option value="">-- None --</option>';
+    for(const lab of filt){const opt=document.createElement('option');opt.value=lab.name;let st='';if(isLabourOutToday(lab.name))st=' (Out)';else if(!isLabourWithinShiftHours(lab.name))st=' (Off duty)';else{const ivs=getActiveLabourBusyIntervals(lab.name);st=ivs.length?` (${formatBusyTimeSlots(ivs).join(', ')})`:' (Free now)';}opt.textContent=`${lab.name}${st}`;sel.appendChild(opt);}
+    if(selectedLab&&filt.some(l=>l.name===selectedLab))sel.value=selectedLab;
+}
+function populateEmployeeDropdownByShift(sel, labourShift, selected='') {
+    const src=employees.filter(e=>isEmployeePresentToday(e.name)&&!isEmployeeOutToday(e.name)&&e.shift===labourShift);
+    sel.innerHTML='<option value="">-- Select Employee --</option>';
+    for(const emp of src){const opt=document.createElement('option');opt.value=emp.name;opt.textContent=`${emp.name} (${emp.shift==='morning'?'Morning':'Night'})`;sel.appendChild(opt);}
+    if(selected&&src.some(e=>e.name===selected))sel.value=selected;
+}
+
+// ============================================================
+// ATTENDANCE HELPERS
+// ============================================================
+function calculateHours(rec) {
+    if(!rec)return{text:'A',cls:'status-absent'};
+    if(typeof rec==='string')rec={status:rec};
+    if(rec.status==='absent')return{text:'A',cls:'status-absent'};
+    if(rec.status==='halfday')return{text:'H',cls:'status-halfday'};
+    if(rec.hours&&rec.hours>0)return{text:rec.hours.toFixed(2)+'h',cls:'status-present'};
+    if(rec.inTime&&rec.outTime){const[ih,im]=rec.inTime.split(':').map(Number);const[oh,om]=rec.outTime.split(':').map(Number);let iD=new Date();iD.setHours(ih,im,0,0);let oD=new Date();oD.setHours(oh,om,0,0);if(oD<iD)oD.setDate(oD.getDate()+1);let diff=(oD-iD)/3600000;if(diff<0)diff=0;if(diff>18)diff=0;return{text:diff.toFixed(2)+'h',cls:'status-present'};}
+    if(rec.inTime&&!rec.outTime){const[ih,im]=rec.inTime.split(':').map(Number);const now=new Date();let diff=(now.getHours()*60+now.getMinutes())-(ih*60+im);if(diff<0)diff+=1440;if(diff>1080)diff=1080;return{text:'Live '+(diff/60).toFixed(2)+'h',cls:'live-hours'};}
+    return{text:'P',cls:'status-present'};
+}
+
+// ============================================================
+// RENDER FUNCTIONS
+// ============================================================
+function renderPrepQueueTable() {
+    if(!prepQueueTbody)return;
+    const fd=prepQueueDateFilter.value,tf=responseTypeFilter.value,ts=tokenNumberFilter.value.trim().toLowerCase();
+    let ft=tokens.filter(t=>t.status!=='completed');
+    if(fd)ft=ft.filter(t=>t.completionTime&&new Date(t.completionTime).toISOString().slice(0,10)===fd);
+    if(tf!=='All')ft=ft.filter(t=>(t.response_type||'General')===tf);
+    if(ts)ft=ft.filter(t=>t.id.toLowerCase()===ts);
+    const msg=document.getElementById('tokenSearchMessage');
+    if(msg){if(ts&&ft.length>0){msg.innerHTML=`<div style="background:#e3f2fd;border-left:6px solid #1976d2;padding:12px 18px;">🔍 Token <strong>"${escapeHtml(ts)}"</strong> found below.</div>`;msg.style.display='block';}else if(ts&&ft.length===0){msg.innerHTML=`<div style="background:#ffebee;border-left:6px solid #c62828;padding:12px 18px;">⚠️ Token "${escapeHtml(ts)}" not found.</div>`;msg.style.display='block';}else{msg.innerHTML='';msg.style.display='none';}}
+    prepQueueTbody.innerHTML='';
+    for(const tok of ft){
+        const emp=employees.find(e=>e.name===tok.assignedTo);
+        const ph=emp&&emp.photo?`<img src="${emp.photo}" class="emp-thumb" onerror="this.style.display='none'">`:'—';
+        const row=document.createElement('tr');
+        if(ts&&tok.id.toLowerCase()===ts)row.classList.add('highlight-token-row');
+        row.innerHTML=`<td>${escapeHtml(tok.id)}</td><td>${escapeHtml(tok.customer)}</td><td>${formatLocalDateTimeDisplay(tok.completionTime)}</td><td>${escapeHtml(tok.assignedTo||'—')}</td><td style="text-align:center;">${ph}</td><td>${escapeHtml(tok.assignedLabour||'—')}</td><td>${escapeHtml(tok.comment||'—')}</td><td>${escapeHtml(tok.order_ref||'—')}</td><td>${escapeHtml(tok.action_required||'—')}</td><td>${tok.status}</td>`;
+        prepQueueTbody.appendChild(row);
+    }
+}
+
+function renderFreeHoursTable() {
+    const c=document.getElementById('freeHoursTableContainer');if(!c)return;
+    let html='<table class="free-table"><thead><tr><th>Name</th><th>Role</th><th>Shift</th><th>Status</th><th>Remaining</th></tr></thead><tbody>';
+    const row=(name,role,shift,ivs,presentFn,outFn,withinFn)=>{
+        let sc='';
+        if(outFn())sc='Marked Out';
+        else if(ivs.length)sc=formatBusyTimeSlots(ivs).join('<br>');
+        else if(presentFn())sc='Free now';
+        else sc='Absent';
+        if(!withinFn()&&presentFn()&&!outFn())sc='Off duty';
+        const now=new Date();let le=null;for(const iv of ivs)if(iv.end>now&&(!le||iv.end>le))le=iv.end;
+        const rem=le?((le-now)/3600000).toFixed(1)+' hrs':sc;
+        return`<tr><td style="padding:8px;">${escapeHtml(name)}</td><td>${role}</td><td>${shift}</td><td class="status-cell">${sc}</td><td>${rem}</td></tr>`;
+    };
+    for(const e of employees)html+=row(e.name,'Employee',e.shift==='morning'?'Morning':'Night',getActiveEmployeeBusyIntervals(e.name),()=>isEmployeePresentToday(e.name),()=>isEmployeeOutToday(e.name),()=>isWithinShiftHours(e.name));
+    for(const l of labours)html+=row(l.name,'Labour',l.shift==='morning'?'Morning':'Night',getActiveLabourBusyIntervals(l.name),()=>isLabourPresentToday(l.name),()=>isLabourOutToday(l.name),()=>isLabourWithinShiftHours(l.name));
+    html+='</tbody></table>';c.innerHTML=html;
+}
+
+function renderHourlySchedule() {
+    const c=document.getElementById('hourlyScheduleContainer');if(!c)return;
+    const td=new Date(new Date().toISOString().slice(0,10));
+    const mh=[],nh=[];for(let h=7;h<=19;h++)mh.push(h);for(let h=19;h<=23;h++)nh.push(h);for(let h=0;h<=7;h++)nh.push(h);
+    const buildTable=(title,hours,empList,labList,isNight)=>{
+        let h=`<div class="shift-schedule-container"><div class="shift-schedule-title">${title}</div><table class="hourly-table"><thead><tr><th>Name/Role</th>`;
+        for(const hr of hours)h+=`<th>${hr}:00</th>`;
+        h+='</tr></thead><tbody>';
+        for(const emp of empList){
+            const sd=isNight?getShiftStartDateForEmployee(emp.name):td;
+            const ivs=getAllEmployeeBusyIntervalsForDate(emp.name,sd);
+            h+=`<tr><td>${escapeHtml(emp.name)} (Emp)</td>`;
+            for(const hr of hours){let hs=new Date(sd);if(isNight&&hr<19)hs.setDate(hs.getDate()+1);hs.setHours(hr,0,0,0);const he=new Date(hs.getTime()+3600000);let busy=false;for(const iv of ivs)if(hs<iv.end&&he>iv.start){busy=true;break;}h+=`<td class="${busy?'busy-cell':'free-cell'}">${busy?'🔴':'🟢'}</td>`;}
+            h+='</tr>';
+        }
+        for(const lab of labList){
+            const sd=isNight?getShiftStartDateForLabour(lab.name):td;
+            const ivs=getAllLabourBusyIntervalsForDate(lab.name,sd);
+            h+=`<tr><td>${escapeHtml(lab.name)} (Lab)</td>`;
+            for(const hr of hours){let hs=new Date(sd);if(isNight&&hr<19)hs.setDate(hs.getDate()+1);hs.setHours(hr,0,0,0);const he=new Date(hs.getTime()+3600000);let busy=false;for(const iv of ivs)if(hs<iv.end&&he>iv.start){busy=true;break;}h+=`<td class="${busy?'busy-cell':'free-cell'}">${busy?'🔴':'🟢'}</td>`;}
+            h+='</tr>';
+        }
+        h+='</tbody></table></div>';return h;
+    };
+    c.innerHTML=buildTable('🌞 MORNING SHIFT (7:00–19:30)',mh,employees.filter(e=>e.shift==='morning').sort((a,b)=>a.name.localeCompare(b.name)),labours.filter(l=>l.shift==='morning').sort((a,b)=>a.name.localeCompare(b.name)),false)
+              +buildTable('🌙 NIGHT SHIFT (19:00–7:30)',nh,employees.filter(e=>e.shift==='night').sort((a,b)=>a.name.localeCompare(b.name)),labours.filter(l=>l.shift==='night').sort((a,b)=>a.name.localeCompare(b.name)),true);
+}
+
+const DEFAULT_PHOTO="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='50' fill='%23ccc'/%3E%3Ctext x='50' y='60' text-anchor='middle' fill='white' font-size='30'%3E👤%3C/text%3E%3C/svg%3E";
+
+function renderEmployeeList() {
+    const c=document.getElementById('employeeList');if(!c)return;c.innerHTML='';
+    for(const emp of employees){
+        const ivs=getActiveEmployeeBusyIntervals(emp.name);
+        let st='';
+        if(isEmployeeOutToday(emp.name))st='Marked Out';
+        else if(isEmployeePresentToday(emp.name))st='Present';
+        else if(ivs.length)st=formatBusyUntil(ivs);
+        else st='Absent';
+        if(!isWithinShiftHours(emp.name)&&isEmployeePresentToday(emp.name)&&!isEmployeeOutToday(emp.name))st='Off duty';
+        const card=document.createElement('div');
+        card.style.cssText='display:flex;flex-direction:column;align-items:center;gap:8px;background:#fafafa;border-radius:16px;padding:15px;width:180px;border:1px solid #eee;';
+        card.innerHTML=`<img src="${emp.photo||DEFAULT_PHOTO}" style="width:60px;height:60px;border-radius:50%;object-fit:cover;"><span style="font-weight:600;">${emp.name}</span><span style="font-size:0.7rem;color:#666;">${emp.id}</span><span class="availability-badge">${emp.shift==='morning'?'🌞 Morning':'🌙 Night'}</span><span class="availability-badge">${st}</span><button class="small" style="background:#444;margin-top:4px;" data-id="${emp.id}">Remove</button>`;
+        card.querySelector('button').onclick=async()=>{if(confirm(`Remove ${emp.name}?`)){const id=emp.id;await cleanupAfterEmployeeDelete(emp.name);employees=employees.filter(e=>e.id!==id);await saveEmployees(employees);await deleteEmployeeFromCloud(id);if(broadcastChannel)broadcastChannel.send({type:'broadcast',event:'data_changed',payload:{table:'all',sender:INSTANCE_ID,ts:Date.now()}});renderAll();showToast(`Removed ${emp.name}`);}};
+        c.appendChild(card);
+    }
+}
+
+function renderLabourList() {
+    const c=document.getElementById('labourListContainer');if(!c)return;c.innerHTML='';
+    for(const lab of labours){
+        const emp=employees.find(e=>e.name===lab.employeeName);
+        const ivs=getActiveLabourBusyIntervals(lab.name);
+        let st='';
+        if(isLabourOutToday(lab.name))st='Marked Out';
+        else if(isLabourPresentToday(lab.name))st='Present';
+        else if(ivs.length)st=formatBusyUntil(ivs);
+        else st='Absent';
+        if(!isLabourWithinShiftHours(lab.name)&&isLabourPresentToday(lab.name)&&!isLabourOutToday(lab.name))st='Off duty';
+        const card=document.createElement('div');card.className='labour-card';
+        card.innerHTML=`<div style="display:flex;align-items:center;gap:10px;"><img src="${lab.photo||DEFAULT_PHOTO}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;"><div><strong>${lab.name}</strong><br><span style="font-size:0.7rem;">Supervisor: ${emp?emp.name:'None'}</span><br><span style="font-size:0.7rem;color:#666;">${lab.id}</span><br><span class="availability-badge">${lab.shift==='morning'?'🌞':'🌙'} ${lab.shift==='morning'?'Morning':'Night'}</span><br><span class="availability-badge">${st}</span></div></div><div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;"><button class="small unassign-lab">↺ Unassign</button><button class="small del-lab" style="background:#b71c1c;">🗑️ Remove</button></div>`;
+        card.querySelector('.unassign-lab').onclick=()=>{lab.employeeName='';saveLabours(labours);renderAll();showToast(`Labour ${lab.name} unassigned`);};
+        card.querySelector('.del-lab').onclick=async()=>{if(confirm(`Delete labour ${lab.name}?`)){const id=lab.id;await cleanupAfterLabourDelete(lab.name);labours=labours.filter(l=>l.id!==id);await saveLabours(labours);await deleteLabourFromCloud(id);if(broadcastChannel)broadcastChannel.send({type:'broadcast',event:'data_changed',payload:{table:'all',sender:INSTANCE_ID,ts:Date.now()}});renderAll();showToast(`Deleted ${lab.name}`);}};
+        c.appendChild(card);
+    }
+}
+
+function renderEmployeeAttendance() {
+    const mv=attendanceMonthInput.value;if(!mv)return;
+    const [yr,mo]=mv.split('-');const days=new Date(+yr,+mo,0).getDate();
+    const build=(list,title,container)=>{
+        if(!container)return;
+        if(!list.length){container.innerHTML=`<div style="padding:12px;color:var(--red);font-weight:600;">${title} (None)</div>`;return;}
+        let h=`<div style="overflow-x:auto;"><h4 style="margin:12px 0 8px 12px;color:var(--red);font-weight:700;">${title}</h4><table><thead><tr><th style="min-width:160px;">Employee (ID)</th>`;
+        for(let d=1;d<=days;d++)h+=`<th style="min-width:38px;">${d}</th>`;
+        h+='</tr></thead><tbody>';
+        for(const emp of list){
+            const att=(employeeAttendance[`${emp.name}_${yr}-${mo}`]||{});
+            h+=`<tr><td style="font-weight:600;">${emp.name} (${emp.id})</td>`;
+            for(let d=1;d<=days;d++){const{text,cls}=calculateHours(att[d]);h+=`<td><span class="attendance-status ${cls}" data-name="${emp.name}" data-day="${d}" data-month="${yr}-${mo}" data-type="employee">${text}</span></td>`;}
+            h+='</tr>';
+        }
+        h+='</tbody></table></div>';container.innerHTML=h;
+        container.querySelectorAll('.attendance-status').forEach(el=>el.addEventListener('click',()=>openAttendanceModal(el.dataset.name,el.dataset.day,el.dataset.month,'employee')));
+    };
+    build(employees.filter(e=>e.shift==='morning'),'🌞 Morning Shift Employees',attendanceMorningContainer);
+    build(employees.filter(e=>e.shift==='night'),'🌙 Night Shift Employees',attendanceNightContainer);
+}
+
+function renderLabourAttendance() {
+    const mv=labourAttendanceMonthInput.value;if(!mv)return;
+    const [yr,mo]=mv.split('-');const days=new Date(+yr,+mo,0).getDate();
+    const build=(list,title,container)=>{
+        if(!container)return;
+        if(!list.length){container.innerHTML=`<div style="padding:12px;color:var(--red);font-weight:600;">${title} (None)</div>`;return;}
+        let h=`<div style="overflow-x:auto;"><h4 style="margin:12px 0 8px 12px;color:var(--red);font-weight:700;">${title}</h4><table><thead><tr><th style="min-width:140px;">Labour (ID)</th><th style="min-width:110px;">Supervisor</th>`;
+        for(let d=1;d<=days;d++)h+=`<th style="min-width:38px;">${d}</th>`;
+        h+='</tr></thead><tbody>';
+        for(const lab of list){
+            const att=(labourAttendance[`${lab.name}_${yr}-${mo}`]||{});
+            const empName=employees.find(e=>e.name===lab.employeeName)?.name||'-';
+            h+=`<tr><td style="font-weight:600;">${lab.name} (${lab.id})</td><td>${empName}</td>`;
+            for(let d=1;d<=days;d++){const{text,cls}=calculateHours(att[d]);h+=`<td><span class="labour-att-status ${cls}" data-name="${lab.name}" data-day="${d}" data-month="${yr}-${mo}" data-type="labour">${text}</span></td>`;}
+            h+='</tr>';
+        }
+        h+='</tbody></table></div>';container.innerHTML=h;
+        container.querySelectorAll('.labour-att-status').forEach(el=>el.addEventListener('click',()=>openAttendanceModal(el.dataset.name,el.dataset.day,el.dataset.month,'labour')));
+    };
+    build(labours.filter(l=>l.shift==='morning'),'🌞 Morning Shift Labours',labourAttendanceMorningContainer);
+    build(labours.filter(l=>l.shift==='night'),'🌙 Night Shift Labours',labourAttendanceNightContainer);
+}
+
+function openAttendanceModal(name, day, monthKey, type) {
+    if(!requireCloud())return;
+    const att=(type==='employee')?employeeAttendance:labourAttendance;
+    let rec=(att[`${name}_${monthKey}`]||{})[day];
+    if(!rec||typeof rec==='string')rec={status:rec||'absent'};
+    modalInTime.value=rec.inTime||'';modalOutTime.value=rec.outTime||'';modalStatus.value=rec.status||'absent';modalHours.value=rec.hours||'';
+    currentModalTarget={name,day,monthKey,type};modal.classList.remove('hidden');setTimeout(()=>modalInTime.focus(),30);
+}
+function closeModal(){modal.classList.add('hidden');currentModalTarget=null;}
+
+document.getElementById('modalSaveBtn').onclick=async()=>{
+    if(!currentModalTarget)return;
+    if(!requireCloud())return;
+    const{name,day,monthKey,type}=currentModalTarget;
+    let rec={inTime:modalInTime.value,outTime:modalOutTime.value,status:modalStatus.value,hours:parseFloat(modalHours.value)||0};
+    if(modalInTime.value&&modalOutTime.value){
+        const[ih,im]=modalInTime.value.split(':').map(Number);const[oh,om]=modalOutTime.value.split(':').map(Number);
+        let iD=new Date();iD.setHours(ih,im,0,0);let oD=new Date();oD.setHours(oh,om,0,0);
+        if(oD<iD)oD.setDate(oD.getDate()+1);
+        let diff=(oD-iD)/3600000;if(diff<0)diff=0;if(diff>18){diff=0;showToast('Hours exceed 18',true);}
+        rec.hours=diff;
+    }
+    await saveAttendanceRecord(type,name,monthKey,day,rec);
+    closeModal();renderAll();
+};
+document.getElementById('modalCancelBtn').onclick=closeModal;
+modal.addEventListener('click',e=>{if(e.target===modal)closeModal();});
+
+function renderTokenTable() {
+    stopVertScroll();tokens.sort((a,b)=>a.urgency-b.urgency);tokenTableBody.innerHTML='';
+    const disp=tokens.filter(t=>t.status!=='completed');
+    for(const tok of disp){
+        const row=document.createElement('tr');
+        const dl=tok.completionTime?parseLocalISO(tok.completionTime):null;
+        if(tok.status!=='completed'&&dl&&!isNaN(dl.getTime())&&dl<=new Date())row.className='blink-urgent';
+        const compHour=tok.completionTime?parseLocalISO(tok.completionTime).getHours():new Date().getHours();
+        let empOpts='<option value="">--</option>';
+        for(const emp of employees.filter(e=>isEmployeePresentToday(e.name)&&!isEmployeeOutToday(e.name)&&isTimeInShift(compHour,e.shift)))
+            empOpts+=`<option value="${emp.name}" ${tok.assignedTo===emp.name?'selected':''}>${emp.name}</option>`;
+        let labOpts='<option value="">-- None --</option>';
+        if(tok.assignedTo){
+            let pl=labours.filter(l=>l.employeeName===tok.assignedTo&&isLabourPresentToday(l.name)&&!isLabourOutToday(l.name)&&l.shift===getEmployeeShift(tok.assignedTo));
+            if(tok.completionTime){const ch=parseLocalISO(tok.completionTime).getHours();pl=pl.filter(l=>isTimeInShift(ch,l.shift));}
+            for(const lab of pl)labOpts+=`<option value="${lab.name}" ${tok.assignedLabour===lab.name?'selected':''}>${lab.name}</option>`;
+        } else labOpts='<option value="">-- Assign employee first --</option>';
+        const cv=isoToLocalDateTime(tok.completionTime);
+        row.innerHTML=`<td>${tok.id}</td><td><input type="text" value="${escapeHtml(tok.customer)}" onchange="updateTokenById('${tok.id}','customer',this.value)"></td><td><input type="number" value="${tok.urgency}" min="1" max="5" style="width:50px;" onchange="updateTokenById('${tok.id}','urgency',this.value)"></td><td><select onchange="updateTokenById('${tok.id}','assignedTo',this.value)">${empOpts}</select></td><td><select onchange="updateTokenById('${tok.id}','assignedLabour',this.value)" ${!tok.assignedTo?'disabled':''}>${labOpts}</select></td><td><input type="datetime-local" value="${cv}" onchange="updateTokenById('${tok.id}','completionTime',this.value)"></td><td><input type="text" value="${escapeHtml(tok.comment)}" onchange="updateTokenById('${tok.id}','comment',this.value)"></td><td><select onchange="updateTokenById('${tok.id}','status',this.value)"><option ${tok.status==='pending'?'selected':''}>pending</option><option ${tok.status==='in-progress'?'selected':''}>in-progress</option><option ${tok.status==='completed'?'selected':''}>completed</option></select></td><td><button onclick="toggleMuteById('${tok.id}')">${tok.muted?'🔇':'🔊'}</button></td><td><input type="number" value="${tok.duration_hours||1}" step="0.5" min="0.5" style="width:55px;" onchange="updateTokenById('${tok.id}','duration_hours',this.value)"></td><td><button class="small" onclick="deleteTokenById('${tok.id}')">🗑️</button></td>`;
+        tokenTableBody.appendChild(row);
+    }
+    startVertScroll();
+}
+
+window.updateTokenById=function(id,field,value){
+    if(!requireCloud())return;
+    const token=tokens.find(t=>t.id===id);if(!token)return;
+    if(field==='assignedLabour'){if(!assignLabourToToken(token,value))return;}
+    else if(field==='assignedTo'){
+        if(value&&(!isEmployeePresentToday(value)||isEmployeeOutToday(value))){showToast(`Cannot assign: ${value} absent/out`,true);renderAll();return;}
+        const ch=token.completionTime?parseLocalISO(token.completionTime).getHours():new Date().getHours();
+        if(value&&!isTimeInShift(ch,getEmployeeShift(value))){showToast('Employee not available at that time',true);renderAll();return;}
+        if(value&&isTokenConflict(token,value,token.assignedLabour)){showToast('Conflict: Employee busy',true);renderAll();return;}
+        token[field]=value;
+        if(value&&token.assignedLabour){const lab=labours.find(l=>l.name===token.assignedLabour);if(lab&&lab.employeeName!==value)token.assignedLabour='';if(lab&&getLabourShift(lab.name)!==getEmployeeShift(value))token.assignedLabour='';}
+    }
+    else if(field==='completionTime'){
+        if(value){const iso=localDateTimeToISO(value);if(iso)token.completionTime=iso;else token.completionTime='';}else token.completionTime='';
+        if(token.completionTime&&token.duration_hours){const end=parseLocalISO(token.completionTime);if(end){const start=new Date(end.getTime()-token.duration_hours*3600000);token.busy_start=start.toISOString();token.busy_end=end.toISOString();}}
+        if(token.assignedTo&&isTokenConflict(token,token.assignedTo,token.assignedLabour)){showToast('Conflict: Overlap detected. Reverted.',true);token.completionTime='';token.busy_start=null;token.busy_end=null;saveTokens(tokens);renderAll();return;}
+    }
+    else if(field==='duration_hours'){
+        token.duration_hours=parseFloat(value)||1;
+        if(token.completionTime&&token.duration_hours){const end=parseLocalISO(token.completionTime);if(end){const start=new Date(end.getTime()-token.duration_hours*3600000);token.busy_start=start.toISOString();token.busy_end=end.toISOString();}}
+        if(token.assignedTo&&isTokenConflict(token,token.assignedTo,token.assignedLabour)){showToast('Conflict: Overlap detected. Reverted.',true);token.duration_hours=1;saveTokens(tokens);renderAll();return;}
+    }
+    else if(field==='status'){
+        if(value==='pending'&&wouldPendingConflict(token)){showToast('Cannot set pending due to conflict',true);renderAll();return;}
+        if(value==='completed'&&token.status!=='completed'){token.status=value;saveTokens(tokens);addToEmployeeWorkDetails(token).catch(console.error);renderAll();return;}
+        token.status=value;
+    }
+    else if(field==='urgency')token[field]=parseInt(value)||3;
+    else token[field]=value;
+    saveTokens(tokens);renderAll();
+};
+window.toggleMuteById=function(id){if(!requireCloud())return;const t=tokens.find(t=>t.id===id);if(t){t.muted=!t.muted;saveTokens(tokens);renderAll();}};
+window.deleteTokenById=async function(id){
+    if(!requireCloud())return;
+    if(confirm('Delete token?')){tokens=tokens.filter(t=>t.id!==id);saveTokens(tokens);await deleteTokenFromCloud(id);if(broadcastChannel)broadcastChannel.send({type:'broadcast',event:'data_changed',payload:{table:'tokens',sender:INSTANCE_ID,ts:Date.now()}});renderAll();showToast('Token deleted permanently');}
+};
+
+// ============================================================
+// FLOWCHART
+// ============================================================
+function renderFlowchart(){
+    const c=document.getElementById('flowchartContainer');if(!c)return;
+    let html='';
+    for(const emp of employees){
+        const et=tokens.filter(t=>t.assignedTo===emp.name&&t.status!=='completed'&&!isCompletedTokenOlderThan24h(t));
+        const el=labours.filter(l=>l.employeeName===emp.name);
+        const ivs=getActiveEmployeeBusyIntervals(emp.name);
+        let sh='';
+        if(isEmployeeOutToday(emp.name))sh='<span class="availability-badge">Marked Out</span>';
+        else if(ivs.length)sh=formatBusyTimeSlotsHTML(ivs);
+        else if(isEmployeePresentToday(emp.name))sh='<span class="availability-badge">Free now</span>';
+        else sh='<span class="availability-badge">Absent</span>';
+        if(!isWithinShiftHours(emp.name)&&isEmployeePresentToday(emp.name)&&!isEmployeeOutToday(emp.name))sh='<span class="availability-badge">Off duty</span>';
+        html+=`<div class="emp-flow-card"><div class="emp-flow-header"><img src="${emp.photo||DEFAULT_PHOTO}" alt=""><h3 style="margin:0;color:var(--red);font-size:1rem;">${emp.name} (${emp.id})</h3><div>${sh}</div></div><div><div class="labour-subsection"><strong>📋 Tokens</strong>`;
+        if(!et.length)html+='<div style="padding:4px;font-size:0.8rem;">No tokens</div>';
+        else et.forEach(tok=>{html+=`<div class="assigned-token-item"><span><strong>${tok.id}</strong> – ${escapeHtml(tok.customer)}<br><small>👷 ${tok.assignedLabour||'None'} | Dur: ${tok.duration_hours}h</small></span><select class="reassign-token" data-token-id="${tok.id}"><option value="">Move Emp</option>${employees.filter(e=>isEmployeePresentToday(e.name)&&!isEmployeeOutToday(e.name)).map(e=>`<option value="${e.name}">${e.name}</option>`).join('')}</select><select class="reassign-labour-flow" data-token-id="${tok.id}"><option value="">Change Labour</option><option value="">None</option>${labours.filter(l=>l.employeeName===emp.name&&isLabourPresentToday(l.name)&&!isLabourOutToday(l.name)).map(l=>`<option value="${l.name}" ${tok.assignedLabour===l.name?'selected':''}>${l.name}</option>`).join('')}</select><button class="small unassign-lab-tok" data-id="${tok.id}">✖ Lab</button><button class="small unassign-tok-btn" data-id="${tok.id}" style="background:#b71c1c;">❌ Unassign</button></div>`;});
+        html+=`</div><div class="labour-subsection"><strong>👷 Labours</strong>`;
+        if(!el.length)html+='<div style="padding:4px;font-size:0.8rem;">No labours</div>';
+        else el.forEach(lab=>{const lt=tokens.filter(t=>t.assignedLabour===lab.name&&t.status!=='completed'&&t.assignedTo===emp.name);html+=`<div><strong>${lab.name} (${lab.id})</strong> <button class="small unassign-lab-emp" data-lab="${lab.name}">↺ Unassign</button><div style="margin-left:10px;">${lt.length?lt.map(t=>`<div class="assigned-token-item">⚡ ${t.id} (${escapeHtml(t.customer)})</div>`).join(''):'<em style="font-size:0.75rem;">No tokens</em>'}</div></div>`;});
+        html+=`</div></div></div>`;
+    }
+    c.innerHTML=html;
+    c.querySelectorAll('.reassign-token').forEach(sel=>sel.addEventListener('change',()=>{if(!requireCloud())return;const tok=tokens.find(t=>t.id===sel.dataset.tokenId);if(tok&&sel.value){if(isTokenConflict(tok,sel.value,tok.assignedLabour)){showToast('Conflict',true);sel.value=tok.assignedTo||'';return;}tok.assignedTo=sel.value;if(tok.assignedLabour){const lab=labours.find(l=>l.name===tok.assignedLabour);if(lab&&lab.employeeName!==sel.value)tok.assignedLabour='';}saveTokens(tokens);renderAll();}sel.value='';}));
+    c.querySelectorAll('.reassign-labour-flow').forEach(sel=>sel.addEventListener('change',()=>{if(!requireCloud())return;const tok=tokens.find(t=>t.id===sel.dataset.tokenId);if(tok&&sel.value!==undefined){if(assignLabourToToken(tok,sel.value||'')){saveTokens(tokens);renderAll();}}sel.value=tok?.assignedLabour||'';}));
+    c.querySelectorAll('.unassign-lab-tok').forEach(btn=>btn.addEventListener('click',()=>{if(!requireCloud())return;const tok=tokens.find(t=>t.id===btn.dataset.id);if(tok){tok.assignedLabour='';saveTokens(tokens);renderAll();}}));
+    c.querySelectorAll('.unassign-tok-btn').forEach(btn=>btn.addEventListener('click',()=>{if(!requireCloud())return;unassignToken(btn.dataset.id);}));
+    c.querySelectorAll('.unassign-lab-emp').forEach(btn=>btn.addEventListener('click',()=>{if(!requireCloud())return;const lab=labours.find(l=>l.name===btn.dataset.lab);if(lab){lab.employeeName='';saveLabours(labours);renderAll();}}));
+    renderUnassignedSections();
+}
+
+function renderUnassignedSections(){
+    const tc=document.getElementById('unassignedTokensContainer');
+    const lc=document.getElementById('unassignedLaboursContainer');
+    if(!tc)return;
+    const ut=tokens.filter(t=>(!t.assignedTo||t.assignedTo==='')&&t.status!=='completed'&&!isCompletedTokenOlderThan24h(t));
+    let th=`<div class="section-title">📌 Unassigned Tokens</div><div style="display:flex;flex-wrap:wrap;gap:10px;">`;
+    for(const tok of ut)th+=`<div style="background:#fff3e0;border-radius:12px;padding:8px 12px;display:flex;align-items:center;gap:8px;"><strong>${tok.id}</strong> – ${escapeHtml(tok.customer)} <select class="assign-unassigned-tok" data-id="${tok.id}"><option value="">Assign to Employee</option>${employees.filter(e=>isEmployeePresentToday(e.name)&&!isEmployeeOutToday(e.name)).map(e=>`<option value="${e.name}">${e.name}</option>`).join('')}</select></div>`;
+    th+=`</div>`;tc.innerHTML=th;
+    tc.querySelectorAll('.assign-unassigned-tok').forEach(sel=>sel.addEventListener('change',()=>{if(!requireCloud())return;const tok=tokens.find(t=>t.id===sel.dataset.id);if(tok&&sel.value){if(isTokenConflict(tok,sel.value,tok.assignedLabour)){showToast('Conflict',true);sel.value='';return;}tok.assignedTo=sel.value;saveTokens(tokens);renderAll();}sel.value='';}));
+    if(lc){
+        const ul=labours.filter(l=>!l.employeeName&&isLabourPresentToday(l.name)&&!isLabourOutToday(l.name));
+        let lh=`<div class="section-title">👷 Unassigned Labours</div><div style="display:flex;flex-wrap:wrap;gap:10px;">`;
+        for(const lab of ul)lh+=`<div style="background:#e8f0fe;border-radius:12px;padding:8px 12px;display:flex;align-items:center;gap:8px;"><strong>${lab.name} (${lab.id})</strong> <select class="assign-lab-to-emp" data-lab="${lab.name}" data-shift="${lab.shift}"><option value="">Assign to Employee</option></select></div>`;
+        lh+=`</div>`;lc.innerHTML=lh;
+        lc.querySelectorAll('.assign-lab-to-emp').forEach(sel=>{populateEmployeeDropdownByShift(sel,sel.dataset.shift,'');sel.addEventListener('change',()=>{if(!requireCloud())return;if(sel.value&&assignLabourToEmployee(sel.dataset.lab,sel.value)){renderAll();showToast(`Labour ${sel.dataset.lab} → ${sel.value}`);}sel.value='';});});
+    }
+}
+
+// ============================================================
+// ADDITIONAL SCROLL PANEL (token right panel)
+// ============================================================
+function renderAdditionalScrollingSections(){
+    const buildEmpAtt=(list,title)=>{
+        let h=`<div class="shift-attendance-group"><h4>${title}</h4><div class="today-attendance-grid">`;
+        for(const emp of list){
+            const sd=getShiftStartDateForEmployee(emp.name),ym=`${sd.getFullYear()}-${String(sd.getMonth()+1).padStart(2,'0')}`,dy=sd.getDate();
+            let rec=(employeeAttendance[`${emp.name}_${ym}`]||{})[dy]||{status:'absent'};
+            if(typeof rec==='string')rec={status:rec};
+            const{text,cls}=calculateHours(rec);
+            const ivs=getActiveEmployeeBusyIntervals(emp.name);
+            let st=isEmployeeOutToday(emp.name)?'Out':ivs.length?'Busy':isEmployeePresentToday(emp.name)?'Free now':'Absent';
+            if(!isWithinShiftHours(emp.name)&&isEmployeePresentToday(emp.name)&&!isEmployeeOutToday(emp.name))st='Off duty';
+            h+=`<div class="attendance-badge"><img src="${emp.photo||DEFAULT_PHOTO}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;"><strong>${emp.name}</strong><span class="${cls}" style="padding:2px 8px;border-radius:40px;">${text}</span><span class="availability-badge">${st}</span></div>`;
+        }
+        h+='</div></div>';return h;
+    };
+    const buildLabAtt=(list,title)=>{
+        let h=`<div class="shift-attendance-group"><h4>${title}</h4><div class="today-attendance-grid">`;
+        for(const lab of list){
+            const sd=getShiftStartDateForLabour(lab.name),ym=`${sd.getFullYear()}-${String(sd.getMonth()+1).padStart(2,'0')}`,dy=sd.getDate();
+            let rec=(labourAttendance[`${lab.name}_${ym}`]||{})[dy]||{status:'absent'};
+            if(typeof rec==='string')rec={status:rec};
+            const{text,cls}=calculateHours(rec);
+            const ivs=getActiveLabourBusyIntervals(lab.name);
+            let st=isLabourOutToday(lab.name)?'Out':ivs.length?'Busy':isLabourPresentToday(lab.name)?'Free now':'Absent';
+            if(!isLabourWithinShiftHours(lab.name)&&isLabourPresentToday(lab.name)&&!isLabourOutToday(lab.name))st='Off duty';
+            h+=`<div class="attendance-badge"><img src="${lab.photo||DEFAULT_PHOTO}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;"><strong>${lab.name}</strong><span class="${cls}" style="padding:2px 8px;border-radius:40px;">${text}</span><span class="availability-badge">${st}</span></div>`;
+        }
+        h+='</div></div>';return h;
+    };
+    const buildAlloc=(empList,title)=>{
+        let h=`<div class="shift-attendance-group"><h4>${title}</h4>`;
+        for(const emp of empList){
+            const et=tokens.filter(t=>t.assignedTo===emp.name&&t.status!=='completed');
+            const el=labours.filter(l=>l.employeeName===emp.name);
+            const ivs=getActiveEmployeeBusyIntervals(emp.name);
+            let bst=ivs.length?formatBusyTimeSlotsHTML(ivs):'';
+            if(isEmployeeOutToday(emp.name))bst='<span class="availability-badge">Marked Out</span>';
+            else if(!isWithinShiftHours(emp.name)&&isEmployeePresentToday(emp.name))bst='<span class="availability-badge">Off duty</span>';
+            h+=`<div class="readonly-flow-item"><strong>👤 ${emp.name} (${emp.id})</strong>`;
+            if(bst)h+=`<div class="readonly-subsection">🕒 ${bst}</div>`;
+            if(et.length)h+=`<div class="readonly-subsection">📋 ${et.map(t=>`<span class="token-chip">${t.id} (👷 ${t.assignedLabour||'None'}) ${t.duration_hours}h</span>`).join(' ')}</div>`;
+            if(el.length)h+=`<div class="readonly-subsection">👷 ${el.map(l=>`<span class="token-chip">${l.name}</span>`).join(' ')}</div>`;
+            if(!et.length&&!el.length&&!bst)h+=`<div class="readonly-subsection"><em>No allocations</em></div>`;
+            h+=`</div>`;
+        }
+        return h+'</div>';
+    };
+    const me=employees.filter(e=>e.shift==='morning'),ne=employees.filter(e=>e.shift==='night');
+    const ml=labours.filter(l=>l.shift==='morning'),nl=labours.filter(l=>l.shift==='night');
+    const full=`<div class="readonly-card"><div class="section-title">👥 Today Employee Attendance</div>${buildEmpAtt(me,'🌞 Morning')}${buildEmpAtt(ne,'🌙 Night')}</div><div class="readonly-card"><div class="section-title">👷 Today Labour Attendance</div>${buildLabAtt(ml,'🌞 Morning')}${buildLabAtt(nl,'🌙 Night')}</div><div class="readonly-card"><div class="section-title">🔁 Allocations</div>${me.length?buildAlloc(me,'🌅 Morning'):''}${ne.length?buildAlloc(ne,'🌙 Night'):''}</div>`;
+    additionalScrollInner.innerHTML=full+full;
+    startAdditionalScroll();
+}
+function startAdditionalScroll(){
+    if(!additionalAuto)return;stopAdditionalScroll();
+    if(!additionalScrollOuter||!additionalScrollInner)return;
+    const oh=additionalScrollOuter.clientHeight,ih=additionalScrollInner.scrollHeight;
+    if(ih<=oh)return;
+    const single=ih/2;let yOff=0;
+    const step=()=>{if(!additionalAuto)return;if(!additionalPaused){yOff+=0.5;if(yOff>=single)yOff=0;additionalScrollInner.style.transform=`translateY(${-yOff}px)`;}additionalScrollId=requestAnimationFrame(step);};
+    additionalScrollId=requestAnimationFrame(step);
+}
+function stopAdditionalScroll(){if(additionalScrollId)cancelAnimationFrame(additionalScrollId);additionalScrollId=null;}
+additionalScrollOuter.addEventListener('mouseenter',()=>additionalPaused=true);
+additionalScrollOuter.addEventListener('mouseleave',()=>additionalPaused=false);
+function refreshTokenAdditionalSections(){if(tokensView&&!tokensView.classList.contains('hidden'))renderAdditionalScrollingSections();}
+
+// ============================================================
+// TOKEN MARQUEE
+// ============================================================
+function formatDetailedTime(deadline){
+    if(!deadline)return'No deadline';
+    const diff=deadline-new Date(),abs=Math.abs(diff);
+    const h=Math.floor(abs/3600000),m=Math.floor((abs%3600000)/60000),s=Math.floor((abs%60000)/1000);
+    if(diff<=0)return h>0?`Overdue ${h}h ${m}m`:m>0?`Overdue ${m}m ${s}s`:`Overdue ${s}s`;
+    return h>0?`${h}h ${m}m ${s}s left`:m>0?`${m}m ${s}s left`:`${s}s left`;
+}
+function getDisplayTokens(){
+    const now=new Date(),thr=settings.thresholdHours*3600000;
+    return tokens.filter(t=>{if(t.status==='completed'||!t.completionTime)return false;const dl=parseLocalISO(t.completionTime);if(!dl||isNaN(dl.getTime()))return false;return(dl-now)<=thr;}).sort((a,b)=>a.urgency-b.urgency);
+}
+function buildTokenItemHTML(tok){
+    const dl=parseLocalISO(tok.completionTime);
+    const ts=formatDetailedTime(dl),tc=dl<new Date()?'urgent':'near';
+    const ph=employees.find(e=>e.name===tok.assignedTo)?.photo;
+    const photoEl=ph?`<img src="${ph}" class="token-photo">`:`<div class="token-photo" style="background:#ddd;display:flex;align-items:center;justify-content:center;font-size:1.5rem;">👤</div>`;
+    return`<div class="token-item">${photoEl}<div class="token-item-info"><div class="token-item-id">${tok.id}</div><div>${escapeHtml(tok.customer)}</div><div>👤 ${tok.assignedTo||'Unassigned'}</div><div>⚡ ${urgencyToPriority(tok.urgency)}</div></div><div class="token-item-time ${tc}"><span>⏱️</span><span class="countdown">${ts}</span><span>👷 ${tok.assignedLabour||'None'}</span></div></div>`;
+}
+function renderTokenDisplay(){
+    const disp=getDisplayTokens();
+    if(!disp.length){tokenMarqueeInner.innerHTML='<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#999;">No urgent tokens</div>';stopHorizScroll();return;}
+    tokenMarqueeInner.innerHTML=(disp.length===1?disp:disp.concat(disp)).map(t=>buildTokenItemHTML(t)).join('');
+    startHorizScroll();
+}
+function updateAllTokenTimes(){
+    if(!tokensView||tokensView.classList.contains('hidden'))return;
+    document.querySelectorAll('#tokenMarqueeInner .token-item').forEach(item=>{
+        const id=item.querySelector('.token-item-id')?.innerText;
+        const tok=tokens.find(t=>t.id===id);
+        if(tok&&tok.completionTime){const dl=parseLocalISO(tok.completionTime);const ts=formatDetailedTime(dl);const tc=dl<new Date()?'urgent':'near';const td=item.querySelector('.token-item-time');if(td){const cs=td.querySelector('.countdown');if(cs)cs.innerText=ts;td.classList.remove('near','urgent');td.classList.add(tc);}}
+    });
+}
+function startLiveTimer(){if(liveTimerInterval)clearInterval(liveTimerInterval);liveTimerInterval=setInterval(()=>{if(tokensView&&!tokensView.classList.contains('hidden'))updateAllTokenTimes();renderFreeHoursTable();renderHourlySchedule();renderPrepQueueTable();},1000);}
+function stopLiveTimer(){if(liveTimerInterval)clearInterval(liveTimerInterval);liveTimerInterval=null;}
+function startAlertSystem(){if(alertInterval)clearInterval(alertInterval);alertInterval=setInterval(()=>{const now=new Date(),thr=settings.thresholdHours*3600000;const active=tokens.filter(t=>t.status!=='completed'&&t.completionTime&&(parseLocalISO(t.completionTime)-now)<=thr&&!t.muted);if(active.length&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(active.map(t=>`${t.assignedTo||''} token ${t.id} pending`).join('. ')+'.');window.speechSynthesis.speak(u);}},settings.voiceInterval*1000);}
+function stopAlertSystem(){if(alertInterval)clearInterval(alertInterval);alertInterval=null;}
+
+// ============================================================
+// SCROLL CONTROLS
+// ============================================================
+function stopVertScroll(){if(vertScrollInterval){clearInterval(vertScrollInterval);vertScrollInterval=null;}}
+function startVertScroll(){if(!vertAuto)return;stopVertScroll();vertScrollInterval=setInterval(()=>{if(!tokensView||tokensView.classList.contains('hidden'))return;const max=tokenTableWrapper.scrollHeight-tokenTableWrapper.clientHeight;if(max<=0)return;let ns=tokenTableWrapper.scrollTop+1;if(ns>=max)ns=0;tokenTableWrapper.scrollTop=ns;},50);}
+function stopHorizScroll(){if(horizScrollId)cancelAnimationFrame(horizScrollId);horizScrollId=null;}
+function startHorizScroll(){
+    if(!horizAuto)return;stopHorizScroll();
+    const inner=tokenMarqueeInner;const single=inner.scrollWidth/2;if(single<=0)return;
+    horizOffset=parseFloat(inner.style.transform.match(/translateX\(([-\d.]+)px\)/)?.[1]||0);
+    const step=()=>{if(!horizAuto)return;if(!horizPaused&&!tokensView.classList.contains('hidden')){horizOffset-=horizSpeed;if(horizOffset<=-single)horizOffset=0;inner.style.transform=`translateX(${horizOffset}px)`;}horizScrollId=requestAnimationFrame(step);};
+    horizScrollId=requestAnimationFrame(step);
+}
+document.getElementById('horizToggleBtn').onclick=()=>{horizAuto=!horizAuto;document.getElementById('horizStatus').textContent=horizAuto?'Auto ON':'Auto OFF';document.getElementById('horizToggleBtn').innerHTML=horizAuto?'⏸️':'▶️';horizAuto?startHorizScroll():stopHorizScroll();};
+document.getElementById('horizLeftBtn').onclick=()=>{const inner=tokenMarqueeInner,s=inner.scrollWidth/2;if(s<=0)return;let o=parseFloat(inner.style.transform.match(/translateX\(([-\d.]+)px\)/)?.[1]||0)+80;if(o>0)o=0;inner.style.transform=`translateX(${o}px)`;horizOffset=o;};
+document.getElementById('horizRightBtn').onclick=()=>{const inner=tokenMarqueeInner,s=inner.scrollWidth/2;if(s<=0)return;let o=parseFloat(inner.style.transform.match(/translateX\(([-\d.]+)px\)/)?.[1]||0)-80;if(o<=-s)o=0;inner.style.transform=`translateX(${o}px)`;horizOffset=o;};
+document.getElementById('horizResetBtn').onclick=()=>{tokenMarqueeInner.style.transform='translateX(0px)';horizOffset=0;if(horizAuto){stopHorizScroll();startHorizScroll();}};
+document.getElementById('vertToggleBtn').onclick=()=>{vertAuto=!vertAuto;document.getElementById('vertStatus').textContent=vertAuto?'Auto ON':'Auto OFF';document.getElementById('vertToggleBtn').innerHTML=vertAuto?'⏸️':'▶️';vertAuto?startVertScroll():stopVertScroll();};
+document.getElementById('vertUpBtn').onclick=()=>{tokenTableWrapper.scrollTop-=50;};
+document.getElementById('vertDownBtn').onclick=()=>{tokenTableWrapper.scrollTop+=50;};
+document.getElementById('vertResetBtn').onclick=()=>{tokenTableWrapper.scrollTop=0;};
+document.getElementById('tokenMarqueeOuter').addEventListener('mouseenter',()=>horizPaused=true);
+document.getElementById('tokenMarqueeOuter').addEventListener('mouseleave',()=>horizPaused=false);
+
+// ============================================================
+// MARK ATTENDANCE
+// ============================================================
+async function markEmployeeAttendanceById(empId){
+    if(!requireCloud())return{success:false,msg:'Cloud not connected.'};
+    const emp=employees.find(e=>e.id===empId);
+    if(!emp)return{success:false,msg:`Employee ${empId} not found.`};
+    const sd=getShiftStartDateForEmployee(emp.name);
+    const ym=`${sd.getFullYear()}-${String(sd.getMonth()+1).padStart(2,'0')}`;
+    const dy=sd.getDate(),key=`${emp.name}_${ym}`;
+    if(!employeeAttendance[key])employeeAttendance[key]={};
+    let rec=employeeAttendance[key][dy]||{status:'absent'};
+    if(typeof rec==='string')rec={status:rec};
+    const now=new Date(),ts=now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false});
+    if(rec.status!=='present'){
+        rec={status:'present',inTime:ts,outTime:'',hours:''};
+        await saveAttendanceRecord('employee',emp.name,ym,dy,rec);
+        return{success:true,msg:`✅ COMING IN – ${emp.name} (${emp.id}) at ${ts}`};
+    } else if(!rec.outTime){
+        rec.outTime=ts;
+        if(rec.inTime){const[ih,im]=rec.inTime.split(':').map(Number);const[oh,om]=ts.split(':').map(Number);let iD=new Date(sd);iD.setHours(ih,im,0,0);let oD=new Date(sd);oD.setHours(oh,om,0,0);if(oD<iD)oD.setDate(oD.getDate()+1);let diff=(oD-iD)/3600000;if(diff<0)diff=0;if(diff>18){diff=0;showToast('Hours exceed 18',true);}rec.hours=diff;}
+        await saveAttendanceRecord('employee',emp.name,ym,dy,rec);
+        return{success:true,msg:`🚪 MARKED OUT – ${emp.name} (${emp.id}) at ${ts}. Hours: ${rec.hours}`};
+    } else return{success:false,msg:`⚠️ ${emp.name} already completed attendance today.`};
+}
+async function markLabourAttendanceById(labId){
+    if(!requireCloud())return{success:false,msg:'Cloud not connected.'};
+    const lab=labours.find(l=>l.id===labId);
+    if(!lab)return{success:false,msg:`Labour ${labId} not found.`};
+    const sd=getShiftStartDateForLabour(lab.name);
+    const ym=`${sd.getFullYear()}-${String(sd.getMonth()+1).padStart(2,'0')}`;
+    const dy=sd.getDate(),key=`${lab.name}_${ym}`;
+    if(!labourAttendance[key])labourAttendance[key]={};
+    let rec=labourAttendance[key][dy]||{status:'absent'};
+    if(typeof rec==='string')rec={status:rec};
+    const now=new Date(),ts=now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false});
+    if(rec.status!=='present'){
+        rec={status:'present',inTime:ts,outTime:'',hours:''};
+        await saveAttendanceRecord('labour',lab.name,ym,dy,rec);
+        return{success:true,msg:`✅ LABOUR IN – ${lab.name} (${lab.id}) at ${ts}`};
+    } else if(!rec.outTime){
+        rec.outTime=ts;
+        if(rec.inTime){const[ih,im]=rec.inTime.split(':').map(Number);const[oh,om]=ts.split(':').map(Number);let iD=new Date(sd);iD.setHours(ih,im,0,0);let oD=new Date(sd);oD.setHours(oh,om,0,0);if(oD<iD)oD.setDate(oD.getDate()+1);let diff=(oD-iD)/3600000;if(diff<0)diff=0;if(diff>18){diff=0;showToast('Hours exceed 18',true);}rec.hours=diff;}
+        await saveAttendanceRecord('labour',lab.name,ym,dy,rec);
+        return{success:true,msg:`🚪 LABOUR OUT – ${lab.name} (${lab.id}) at ${ts}. Hours: ${rec.hours}`};
+    } else return{success:false,msg:`⚠️ ${lab.name} already completed attendance today.`};
+}
+
+scanInput.addEventListener('keydown',async e=>{
+    if(e.key!=='Enter')return;
+    const id=scanInput.value.trim();if(!id)return;
+    let result;
+    if(employees.find(e=>e.id===id))result=await markEmployeeAttendanceById(id);
+    else if(labours.find(l=>l.id===id))result=await markLabourAttendanceById(id);
+    else result={success:false,msg:`ID "${id}" not found.`};
+    scanFeedback.textContent=result.msg;scanFeedback.style.color=result.success?'green':'red';
+    scanInput.value='';scanInput.focus();
+    if(result.success){renderTodayScanned();renderAll();}
+});
+
+function renderTodayScanned(){
+    let h='<strong>Today Scanned:</strong><br>';
+    for(const emp of employees){const sd=getShiftStartDateForEmployee(emp.name),ym=`${sd.getFullYear()}-${String(sd.getMonth()+1).padStart(2,'0')}`,dy=sd.getDate(),rec=(employeeAttendance[`${emp.name}_${ym}`]||{})[dy];if(rec&&rec.status==='present')h+=`<div>👤 ${emp.name} (${emp.id}) IN:${rec.inTime||'--'} OUT:${rec.outTime||'--'} Hrs:${typeof rec.hours==='number'?rec.hours.toFixed(2):'--'}</div>`;}
+    for(const lab of labours){const sd=getShiftStartDateForLabour(lab.name),ym=`${sd.getFullYear()}-${String(sd.getMonth()+1).padStart(2,'0')}`,dy=sd.getDate(),rec=(labourAttendance[`${lab.name}_${ym}`]||{})[dy];if(rec&&rec.status==='present')h+=`<div>👷 ${lab.name} (${lab.id}) IN:${rec.inTime||'--'} OUT:${rec.outTime||'--'} Hrs:${typeof rec.hours==='number'?rec.hours.toFixed(2):'--'}</div>`;}
+    todayScannedList.innerHTML=h;
+}
+
+// ============================================================
+// EXPORT / IMPORT
+// ============================================================
+async function exportAllData(){
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(employees.map(e=>({id:e.id,name:e.name,shift:e.shift}))),'Employees');
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(labours.map(l=>({id:l.id,name:l.name,shift:l.shift,employeeName:l.employeeName}))),'Labours');
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(tokens.map(t=>({id:t.id,customer:t.customer,urgency:t.urgency,assignedTo:t.assignedTo,assignedLabour:t.assignedLabour,completionTime:t.completionTime,comment:t.comment,status:t.status,muted:t.muted,duration_hours:t.duration_hours,order_ref:t.order_ref,action_required:t.action_required,response_type:t.response_type,busy_start:t.busy_start,busy_end:t.busy_end}))),'Tokens');
+    const ear=[];for(const[k,days]of Object.entries(employeeAttendance)){const pts=k.split('_'),ym=pts.slice(1).join('_'),name=pts[0];for(const[d,r]of Object.entries(days))ear.push({name,yearMonth:ym,day:d,status:r.status,inTime:r.inTime||'',outTime:r.outTime||'',hours:r.hours||''});}
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(ear.length?ear:[{}]),'EmployeeAttendance');
+    const lar=[];for(const[k,days]of Object.entries(labourAttendance)){const pts=k.split('_'),ym=pts.slice(1).join('_'),name=pts[0];for(const[d,r]of Object.entries(days))lar.push({name,yearMonth:ym,day:d,status:r.status,inTime:r.inTime||'',outTime:r.outTime||'',hours:r.hours||''});}
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(lar.length?lar:[{}]),'LabourAttendance');
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet([{thresholdHours:settings.thresholdHours,voiceInterval:settings.voiceInterval}]),'Settings');
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(tokens.filter(t=>!t.assignedTo||t.assignedTo==='').map(t=>({id:t.id,customer:t.customer}))),'UnassignedTokens');
+    let wdr=[];
+    if(cloudClient&&isCloudOnline){const wd=await fetchEmployeeWorkDetailsFromCloud();if(wd&&wd.length)wdr=wd;}
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(wdr.length?wdr.map(r=>({'Employee Name':r.employee_name,'Employee ID':r.employee_id,'Shift':r.shift,'Date':r.date,'Attendance In Time':r.attendance_in_time,'Attendance Out Time':r.attendance_out_time,'Attendance Hours':r.attendance_hours,'Attendance Status':r.attendance_status,'Token ID':r.token_id,'Customer':r.customer,'Urgency':r.urgency,'Assigned Labour':r.assigned_labour,'Completion Time':r.completion_time,'Token Comment':r.token_comment,'Token Status':r.token_status,'Muted':r.muted,'Duration (h)':r.duration_hours,'Order Ref':r.order_ref,'Action Required':r.action_required,'Response Type':r.response_type,'Busy Intervals (from all tokens)':r.busy_intervals,'Total Token Hours (this day)':r.total_token_hours_day,'Total Working Hours (this day)':r.total_working_hours_day})):[{}]),'EmployeeWorkDetails');
+    saveExcelToDownloads(wb,`Full_Export_${new Date().toISOString().slice(0,19).replace(/:/g,'-')}.xlsx`);
+}
+
+async function importAllData(file){
+    if(!requireCloud())return;
+    const reader=new FileReader();
+    reader.onload=async e=>{
+        try{
+            const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
+            const es=wb.Sheets['Employees'],ls=wb.Sheets['Labours'],ts=wb.Sheets['Tokens'],eas=wb.Sheets['EmployeeAttendance'],las=wb.Sheets['LabourAttendance'],ss=wb.Sheets['Settings'],wds=wb.Sheets['EmployeeWorkDetails'];
+            if(!es||!ls||!ts||!eas||!las||!ss)throw new Error('Missing required sheets');
+            const ne=XLSX.utils.sheet_to_json(es),nl=XLSX.utils.sheet_to_json(ls);
+            let nt=XLSX.utils.sheet_to_json(ts);nt=nt.map(t=>({...t,completionTime:t.completionTime||null,busy_start:t.busy_start||null,busy_end:t.busy_end||null}));
+            const nea=XLSX.utils.sheet_to_json(eas),nla=XLSX.utils.sheet_to_json(las),nsa=XLSX.utils.sheet_to_json(ss);
+            if(!nsa.length)throw new Error('Settings sheet empty');
+            const nwd=wds?XLSX.utils.sheet_to_json(wds):[];
+            importing=true;ignoreSyncUntil=Date.now()+15000;
+            if(syncDebounceTimer)clearTimeout(syncDebounceTimer);
+            unsubscribeAllRealtime();if(broadcastChannel){try{broadcastChannel.unsubscribe();}catch(e){}broadcastChannel=null;}
+            localStorage.setItem(EMPLOYEES_STORAGE,JSON.stringify(ne));localStorage.setItem(LABOURS_STORAGE,JSON.stringify(nl));localStorage.setItem(TOKENS_STORAGE,JSON.stringify(nt));localStorage.setItem(SETTINGS_STORAGE,JSON.stringify({thresholdHours:nsa[0].thresholdHours||4,voiceInterval:nsa[0].voiceInterval||30}));
+            const neao={};for(const r of nea){const k=`${r.name}_${r.yearMonth}`;if(!neao[k])neao[k]={};neao[k][r.day]={status:r.status,inTime:r.inTime,outTime:r.outTime,hours:r.hours};}
+            localStorage.setItem(ATTENDANCE_STORAGE,JSON.stringify(neao));
+            const nlao={};for(const r of nla){const k=`${r.name}_${r.yearMonth}`;if(!nlao[k])nlao[k]={};nlao[k][r.day]={status:r.status,inTime:r.inTime,outTime:r.outTime,hours:r.hours};}
+            localStorage.setItem(LABOUR_ATTENDANCE_STORAGE,JSON.stringify(nlao));
+            employees=ne;labours=nl;tokens=nt;employeeAttendance=neao;labourAttendance=nlao;
+            settings={thresholdHours:nsa[0].thresholdHours||4,voiceInterval:nsa[0].voiceInterval||30};migrateTokens();
+            await pushEmployeesToCloud(employees);await pushLaboursToCloud(labours);await pushTokensToCloud(tokens);
+            for(const[k,days]of Object.entries(employeeAttendance)){const pts=k.split('_'),ym=pts.slice(1).join('_'),name=pts[0];for(const[d,r]of Object.entries(days))await pushAttendance('employee_attendance',{employee_name:name,year_month:ym,day:parseInt(d),status:r.status,in_time:r.inTime||null,out_time:r.outTime||null,hours:r.hours||null},'employee_name,year_month,day');}
+            for(const[k,days]of Object.entries(labourAttendance)){const pts=k.split('_'),ym=pts.slice(1).join('_'),name=pts[0];for(const[d,r]of Object.entries(days))await pushAttendance('labour_attendance',{labour_name:name,year_month:ym,day:parseInt(d),status:r.status,in_time:r.inTime||null,out_time:r.outTime||null,hours:r.hours||null},'labour_name,year_month,day');}
+            await pushSettingsToCloud(settings);
+            if(cloudClient&&isCloudOnline){await cloudClient.from('employee_work_details').delete().neq('id',0);for(const r of nwd){const record={employee_name:r['Employee Name']||r.employee_name,employee_id:r['Employee ID']||r.employee_id,shift:r.Shift||r.shift,date:r.Date||r.date,attendance_in_time:r['Attendance In Time']||r.attendance_in_time||null,attendance_out_time:r['Attendance Out Time']||r.attendance_out_time||null,attendance_hours:r['Attendance Hours']||r.attendance_hours||null,attendance_status:r['Attendance Status']||r.attendance_status,token_id:r['Token ID']||r.token_id,customer:r.Customer||r.customer,urgency:r.Urgency||r.urgency,assigned_labour:r['Assigned Labour']||r.assigned_labour,completion_time:r['Completion Time']||r.completion_time,token_comment:r['Token Comment']||r.token_comment,token_status:r['Token Status']||r.token_status,muted:r.Muted||r.muted,duration_hours:r['Duration (h)']||r.duration_hours,order_ref:r['Order Ref']||r.order_ref,action_required:r['Action Required']||r.action_required,response_type:r['Response Type']||r.response_type,busy_intervals:r['Busy Intervals (from all tokens)']||r.busy_intervals,total_token_hours_day:r['Total Token Hours (this day)']||r.total_token_hours_day,total_working_hours_day:r['Total Working Hours (this day)']||r.total_working_hours_day};await cloudClient.from('employee_work_details').insert(record);}}
+            if(broadcastChannel)broadcastChannel.send({type:'broadcast',event:'data_changed',payload:{table:'all',sender:INSTANCE_ID,ts:Date.now()}});
+            await setupRealtimeSubscriptions();renderAll();showToast(`Import complete. Employees=${ne.length}, Labours=${nl.length}, Tokens=${nt.length}`);importing=false;
+        }catch(err){importing=false;showToast('Import failed: '+err.message,true);console.error(err);await setupRealtimeSubscriptions();}
+    };reader.readAsArrayBuffer(file);
+}
+
+// ============================================================
+// CAPTURE TABLE AS IMAGE
+// ============================================================
+async function captureTableAsImage(){
+    const fd=prepQueueDateFilter.value,tf=responseTypeFilter.value,ts=tokenNumberFilter.value.trim().toLowerCase();
+    let ft=tokens.filter(t=>t.status!=='completed');
+    if(fd)ft=ft.filter(t=>t.completionTime&&new Date(t.completionTime).toISOString().slice(0,10)===fd);
+    if(tf!=='All')ft=ft.filter(t=>(t.response_type||'General')===tf);
+    if(ts)ft=ft.filter(t=>t.id.toLowerCase()===ts);
+    const tmpDiv=document.createElement('div');
+    tmpDiv.style.cssText='position:absolute;left:-9999px;top:-9999px;background:white;padding:24px;border-radius:16px;overflow:visible;display:block;z-index:-1;';
+    const thS='border:1px solid #ddd;padding:8px 6px;text-align:left;font-weight:600;';
+    const tdS='border:1px solid #ddd;padding:6px 4px;white-space:nowrap;vertical-align:middle;';
+    let tableHtml=`<table style="width:auto;border-collapse:collapse;font-size:12px;white-space:nowrap;background:white;"><thead><tr style="background:#c62828;color:white;"><th style="${thS}">Token #</th><th style="${thS}">Customer</th><th style="${thS}">Solve By</th><th style="${thS}">Assigned Employee</th><th style="${thS}">Photo</th><th style="${thS}">Assigned Labour</th><th style="${thS}">Comments</th><th style="${thS}">Order Ref</th><th style="${thS}">Action Required</th><th style="${thS}">Status</th></tr></thead><tbody>`;
+    for(const tok of ft){const emp=employees.find(e=>e.name===tok.assignedTo);const ph=emp&&emp.photo?`<img src="${emp.photo}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;">`:'—';const rs=(ts&&tok.id.toLowerCase()===ts)?'background:#ffe6e6;border:2px solid red;':'';tableHtml+=`<tr style="${rs}"><td style="${tdS}">${escapeHtml(tok.id)}</td><td style="${tdS}">${escapeHtml(tok.customer)}</td><td style="${tdS}">${formatLocalDateTimeDisplay(tok.completionTime)}</td><td style="${tdS}">${escapeHtml(tok.assignedTo||'—')}</td><td style="${tdS};text-align:center;">${ph}</td><td style="${tdS}">${escapeHtml(tok.assignedLabour||'—')}</td><td style="${tdS}">${escapeHtml(tok.comment||'—')}</td><td style="${tdS}">${escapeHtml(tok.order_ref||'—')}</td><td style="${tdS}">${escapeHtml(tok.action_required||'—')}</td><td style="${tdS}">${tok.status}</td></tr>`;}
+    tableHtml+='</tbody></table>';
+    let extra='';
+    if(ts&&ft.length>0)extra=`<div style="background:#e3f2fd;border-left:6px solid #1976d2;padding:12px 18px;margin-bottom:16px;">🔍 Token <strong>"${escapeHtml(ts)}"</strong> registered.</div>`;
+    else if(ts&&ft.length===0)extra=`<div style="background:#ffebee;border-left:6px solid #c62828;padding:12px 18px;margin-bottom:16px;">⚠️ Token "${escapeHtml(ts)}" not found.</div>`;
+    let allocHtml='<div style="margin-top:20px;border-top:2px solid #ddd;padding-top:10px;"><h3 style="color:#c62828;">🔁 Current Allocations</h3>';
+    for(const emp of employees){const et=tokens.filter(t=>t.assignedTo===emp.name&&t.status!=='completed');const el=labours.filter(l=>l.employeeName===emp.name);const ivs=getActiveEmployeeBusyIntervals(emp.name);if(!ivs.length&&!et.length&&!el.length)continue;let st=isEmployeeOutToday(emp.name)?'Out':ivs.length?formatBusyTimeSlots(ivs).join(', '):isEmployeePresentToday(emp.name)?'Free now':'Absent';allocHtml+=`<div style="margin-bottom:6px;padding:6px;background:#fafafa;border-radius:8px;font-size:12px;"><strong>👤 ${emp.name} (${emp.id})</strong> – ${st}`;if(et.length)allocHtml+=` | Tokens: ${et.map(t=>`${t.id} (Lab:${t.assignedLabour||'None'}) ${t.duration_hours}h`).join(', ')}`;if(el.length)allocHtml+=` | Labours: ${el.map(l=>l.name).join(', ')}`;allocHtml+='</div>';}
+    allocHtml+='</div>';
+    tmpDiv.innerHTML=`<div style="padding:20px;font-family:'Segoe UI',sans-serif;min-width:1200px;background:white;"><div style="text-align:center;margin-bottom:20px;"><h2 style="color:#c62828;margin:0;">KIDZINK TOKEN ASSIGNMENT</h2><p style="color:#555;margin:4px 0;">${fd?'Date: '+fd:'No date filter'} | ${tf==='All'?'All Types':'Type: '+tf}</p></div>${extra}<div>${tableHtml}</div>${allocHtml}</div>`;
+    document.body.appendChild(tmpDiv);
+    const imgs=tmpDiv.querySelectorAll('img');
+    await Promise.all(Array.from(imgs).map(img=>img.complete?Promise.resolve():new Promise(r=>{img.onload=r;img.onerror=r;})));
+    await new Promise(r=>setTimeout(r,150));
+    const cw=tmpDiv.firstElementChild;const w=Math.max(cw.scrollWidth,cw.offsetWidth)+20,h=Math.max(cw.scrollHeight,cw.offsetHeight)+20;
+    tmpDiv.style.width=w+'px';tmpDiv.style.height=h+'px';
+    await new Promise(r=>setTimeout(r,100));
+    const canvas=await html2canvas(tmpDiv,{scale:2,backgroundColor:'#ffffff',width:w,height:h,useCORS:true,logging:false});
+    document.body.removeChild(tmpDiv);return canvas;
+}
+async function copyTableAsImage(){try{const c=await captureTableAsImage();const b=await new Promise(r=>c.toBlob(r,'image/png'));await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);showToast('✅ Image copied to clipboard');}catch(e){showToast('Copy failed — try Download instead',true);console.error(e);}}
+async function downloadTableAsImage(){try{const c=await captureTableAsImage();const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download=`kidzink_token_${new Date().toISOString().slice(0,19).replace(/:/g,'-')}.png`;document.body.appendChild(a);a.click();document.body.removeChild(a);showToast('✅ Image downloaded');}catch(e){showToast('Download failed',true);console.error(e);}}
+
+// ============================================================
+// PASSWORD MODAL
+// ============================================================
+function showPasswordModal(){return new Promise(resolve=>{passwordResolve=resolve;passwordInput.value='';passwordModal.classList.remove('hidden');passwordInput.focus();});}
+document.getElementById('passwordOkBtn').onclick=()=>{if(passwordInput.value==='PACKINGMAIN123'){passwordModal.classList.add('hidden');if(passwordResolve)passwordResolve(true);}else{alert('Incorrect password');passwordInput.value='';if(passwordResolve)passwordResolve(false);passwordModal.classList.add('hidden');}};
+document.getElementById('passwordCancelBtn').onclick=()=>{passwordModal.classList.add('hidden');if(passwordResolve)passwordResolve(false);};
+passwordInput.addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('passwordOkBtn').click();});
+
+// ============================================================
+// VIEW SWITCHING
+// ============================================================
+function switchView(view){
+    [landingPage,whatsappView,responderView,tokensView,settingsView,employeesView,markAttendanceView].forEach(v=>v===view?v.classList.remove('hidden'):v.classList.add('hidden'));
+    if(view===tokensView){startLiveTimer();refreshTokenAdditionalSections();startAlertSystem();}
+    else{stopLiveTimer();stopAlertSystem();stopAdditionalScroll();}
+    if(view===responderView)renderPrepQueueTable();
+    if(view===markAttendanceView){setTimeout(()=>scanInput.focus(),100);renderTodayScanned();}
+}
+function updateLandingUI(){const l=getSavedLink();document.getElementById('linkHint').textContent=l.length>40?l.substring(0,40)+'…':l;}
+function renderAll(){
+    renderFreeHoursTable();renderHourlySchedule();renderEmployeeList();renderLabourList();
+    populateEmployeeDropdown(assignedToSelect,assignedToSelect.value,true);
+    populateLabourDropdownToken(assignedLabourSelect,assignedToSelect.value,'');
+    renderEmployeeAttendance();renderLabourAttendance();renderTokenTable();renderTokenDisplay();
+    renderFlowchart();refreshTokenAdditionalSections();renderPrepQueueTable();renderTodayScanned();
+}
+
+// ============================================================
+// EVENT LISTENERS
+// ============================================================
+document.getElementById('openWhatsAppBtn').onclick=()=>switchView(whatsappView);
+document.getElementById('openWATabBtn').onclick=()=>window.open(normalizeUrl(getSavedLink()),'_blank');
+document.getElementById('backFromWhatsAppBtn').onclick=()=>switchView(landingPage);
+document.getElementById('openResponderPrepBtn').onclick=()=>{if(!requireCloud())return;populateEmployeeDropdown(assignedToSelect,'',true);populateLabourDropdownToken(assignedLabourSelect,'','');switchView(responderView);};
+document.getElementById('backFromResponderBtn').onclick=()=>switchView(landingPage);
+document.getElementById('openTokensBtn').onclick=()=>{if(!requireCloud())return;switchView(tokensView);renderTokenTable();renderTokenDisplay();startAlertSystem();startLiveTimer();refreshTokenAdditionalSections();};
+document.getElementById('backFromTokensBtn').onclick=()=>{stopAlertSystem();stopVertScroll();stopHorizScroll();stopLiveTimer();stopAdditionalScroll();switchView(landingPage);};
+document.getElementById('openSettingsBtn').onclick=()=>{document.getElementById('thresholdHoursInput').value=settings.thresholdHours;document.getElementById('voiceIntervalInput').value=settings.voiceInterval;switchView(settingsView);};
+document.getElementById('backFromSettingsBtn').onclick=()=>switchView(landingPage);
+document.getElementById('openEmployeesMainBtn').onclick=async()=>{if(!requireCloud())return;const ok=await showPasswordModal();if(ok){renderAll();switchView(employeesView);}else showToast('Access denied',true);};
+document.getElementById('backFromEmployeesBtn').onclick=()=>{populateEmployeeDropdown(assignedToSelect,'',true);switchView(landingPage);};
+document.getElementById('openMarkAttendanceBtn').onclick=()=>{if(!requireCloud())return;switchView(markAttendanceView);scanInput.value='';scanInput.focus();renderTodayScanned();};
+document.getElementById('backFromMarkAttendanceBtn').onclick=()=>switchView(landingPage);
+
+document.getElementById('addTokenBtn').onclick=()=>{
+    if(!requireCloud())return;
+    const id=generateTokenId();tokens.push({id,customer:'New',urgency:3,assignedTo:'',assignedLabour:'',completionTime:null,comment:'',status:'pending',muted:false,duration_hours:1,order_ref:'',action_required:'',response_type:'General',busy_start:null,busy_end:null});
+    saveTokens(tokens);renderAll();showToast(`Empty token ${id} added.`);
+};
+
+document.getElementById('addToTokenQueueBtn').onclick=()=>{
+    if(!requireCloud())return;
+    const comment=document.getElementById('commentInput').value.trim();if(!comment){alert('Comment required');return;}
+    const priority=document.getElementById('prioritySelect').value;
+    const urgency=priorityToUrgency(priority);
+    const customer=document.getElementById('customerNameInput').value.trim()||'Unknown';
+    const solve=solveByInput.value;if(!solve){alert('Solve By required');return;}
+    const endTime=new Date(solve);if(isNaN(endTime.getTime())){alert('Invalid Solve By');return;}
+    const durationHrs=parseFloat(durationHoursInput.value)||1;
+    const startTime=new Date(endTime.getTime()-durationHrs*3600000);
+    const assignedEmp=assignedToSelect.value;if(!assignedEmp){showToast('Select employee first',true);return;}
+    const assignedLab=assignedLabourSelect.value;
+    const orderRef=document.getElementById('orderRefInput').value.trim();
+    const responseType=document.getElementById('responseTypeSelect').value;
+    if(isEmployeeOutToday(assignedEmp)){showToast(`Employee ${assignedEmp} already left`,true);return;}
+    if(!isEmployeePresentToday(assignedEmp)){showToast(`Employee ${assignedEmp} absent`,true);return;}
+    if(isEmployeeBusyDuring(assignedEmp,startTime,endTime)){showToast(`Employee ${assignedEmp} busy`,true);return;}
+    if(!isTimeInShift(endTime.getHours(),getEmployeeShift(assignedEmp))){showToast('Employee not available at that time',true);return;}
+    if(assignedLab){
+        if(isLabourOutToday(assignedLab)){showToast(`Labour ${assignedLab} left`,true);return;}
+        if(!isLabourPresentToday(assignedLab)){showToast(`Labour ${assignedLab} absent`,true);return;}
+        if(isLabourBusyDuring(assignedLab,startTime,endTime)){showToast(`Labour ${assignedLab} busy`,true);return;}
+        if(getLabourShift(assignedLab)!==getEmployeeShift(assignedEmp)){showToast('Shift mismatch',true);return;}
+        const lab=labours.find(l=>l.name===assignedLab);if(lab&&lab.employeeName!==assignedEmp){showToast('Labour not assigned to this employee',true);return;}
+    }
+    const id=generateTokenId();
+    tokens.push({id,customer,urgency,assignedTo:assignedEmp,assignedLabour:assignedLab,completionTime:solve,comment,status:'pending',muted:false,duration_hours:durationHrs,order_ref:orderRef,action_required:'ADD DETAILS IN THE COMMENT SECTION',response_type:responseType,busy_start:startTime.toISOString(),busy_end:endTime.toISOString()});
+    saveTokens(tokens);renderAll();showToast(`Token ${id} added`);
+    document.getElementById('commentInput').value='';document.getElementById('orderRefInput').value='';document.getElementById('customerNameInput').value='';
+    assignedToSelect.value='';assignedLabourSelect.innerHTML='<option value="">-- None --</option>';solveByInput.value='';durationHoursInput.value='1';
+};
+
+solveByInput.addEventListener('change',()=>{const v=solveByInput.value;if(v){populateEmployeeDropdown(assignedToSelect,'',true,v);populateLabourDropdownToken(assignedLabourSelect,assignedToSelect.value,'',v);}else{populateEmployeeDropdown(assignedToSelect,'',true);populateLabourDropdownToken(assignedLabourSelect,assignedToSelect.value,'');}});
+assignedToSelect.addEventListener('change',()=>{const v=solveByInput.value;populateLabourDropdownToken(assignedLabourSelect,assignedToSelect.value,'',v||null);const emp=employees.find(e=>e.name===assignedToSelect.value);if(emp){if(isEmployeeOutToday(emp.name))empAvailabilityHint.textContent='Marked Out';else if(!isWithinShiftHours(emp.name))empAvailabilityHint.textContent='Off duty';else{const ivs=getActiveEmployeeBusyIntervals(emp.name);empAvailabilityHint.textContent=ivs.length?formatBusyTimeSlots(ivs).join(', '):'Free now';}empAvailabilityHint.style.display='inline-block';}else empAvailabilityHint.style.display='none';});
+
+setInterval(()=>{const now=new Date();const rc=document.getElementById('responderClock'),tc=document.getElementById('tokensClock');if(rc)rc.textContent=now.toLocaleTimeString('en-GB');if(tc)tc.textContent=now.toLocaleTimeString('en-GB');},1000);
+
+document.getElementById('toggleConfigBtn').onclick=()=>{const cp=document.getElementById('configPanel');cp.style.display=cp.style.display==='flex'?'none':'flex';if(cp.style.display==='flex')document.getElementById('linkInput').value=getSavedLink();};
+document.getElementById('cancelConfigBtn').onclick=()=>document.getElementById('configPanel').style.display='none';
+document.getElementById('saveLinkBtn').onclick=()=>{const v=document.getElementById('linkInput').value.trim();if(v){saveLink(v);updateLandingUI();showToast('WhatsApp link saved');}};
+document.getElementById('clearLinkBtn').onclick=()=>{if(confirm('Reset to default?')){clearLink();updateLandingUI();}};
+
+document.getElementById('saveEmployeeBtn').onclick=()=>{
+    if(!requireCloud())return;
+    const id=document.getElementById('newEmployeeId').value.trim(),name=document.getElementById('newEmployeeName').value.trim();
+    if(!id||!name){alert('Fill all fields');return;}
+    if(employees.some(e=>e.id===id)){alert('Duplicate ID');return;}
+    if(isEmployeeNameExists(name)){showToast(`Employee name "${name}" already exists.`,true);return;}
+    const shift=document.getElementById('newEmployeeShift').value;
+    const file=document.getElementById('newEmployeePhoto').files[0];
+    const save=(photo)=>{employees.push({id,name,photo,shift});saveEmployees(employees);renderAll();showToast(`Employee ${name} added`);document.getElementById('newEmployeeId').value='';document.getElementById('newEmployeeName').value='';document.getElementById('newEmployeePhoto').value='';};
+    if(file){const r=new FileReader();r.onload=e=>save(e.target.result);r.readAsDataURL(file);}else save(null);
+};
+document.getElementById('addEmployeeBtn').onclick=()=>document.getElementById('employeeForm').classList.toggle('active');
+
+document.getElementById('saveLabourBtn').onclick=()=>{
+    if(!requireCloud())return;
+    const id=document.getElementById('newLabourId').value.trim(),name=document.getElementById('newLabourName').value.trim();
+    if(!id||!name){alert('Fill all fields');return;}
+    if(labours.some(l=>l.id===id)){alert('Duplicate ID');return;}
+    if(isLabourNameExists(name)){showToast(`Labour name "${name}" already exists.`,true);return;}
+    const shift=document.getElementById('newLabourShift').value;
+    const file=document.getElementById('newLabourPhoto').files[0];
+    const save=(photo)=>{labours.push({id,name,employeeName:'',photo,shift});saveLabours(labours);renderAll();showToast(`Labour ${name} added`);document.getElementById('newLabourId').value='';document.getElementById('newLabourName').value='';document.getElementById('newLabourPhoto').value='';};
+    if(file){const r=new FileReader();r.onload=e=>save(e.target.result);r.readAsDataURL(file);}else save(null);
+};
+document.getElementById('addLabourBtn').onclick=()=>document.getElementById('labourForm').classList.toggle('active');
+
+document.getElementById('refreshAttendanceBtn').onclick=renderEmployeeAttendance;
+document.getElementById('refreshLabourAttendanceBtn').onclick=renderLabourAttendance;
+
+document.getElementById('exportEmployeeAttendanceBtn').onclick=()=>{const m=attendanceMonthInput.value;if(!m)return;const[y,mo]=m.split('-');const days=new Date(+y,+mo,0).getDate();const rows=[];employees.forEach(emp=>{const att=(employeeAttendance[`${emp.name}_${y}-${mo}`]||{});for(let d=1;d<=days;d++){let rec=att[d]||{status:'absent'};if(typeof rec==='string')rec={status:rec};rows.push({Name:emp.name,ID:emp.id,Date:`${y}-${mo}-${String(d).padStart(2,'0')}`,InTime:rec.inTime||'',OutTime:rec.outTime||'',Hours:rec.hours||'',Status:rec.status});}});createWorkbookAndWrite(rows,'Attendance',`Employee_Attendance_${y}_${mo}.xlsx`);};
+document.getElementById('exportFullYearEmployeeBtn').onclick=()=>{const m=attendanceMonthInput.value;if(!m)return;const y=m.split('-')[0];const rows=[];for(let mo=1;mo<=12;mo++){const ms=String(mo).padStart(2,'0');const days=new Date(+y,mo,0).getDate();employees.forEach(emp=>{const att=(employeeAttendance[`${emp.name}_${y}-${ms}`]||{});for(let d=1;d<=days;d++){let rec=att[d]||{status:'absent'};if(typeof rec==='string')rec={status:rec};rows.push({Name:emp.name,ID:emp.id,Date:`${y}-${ms}-${String(d).padStart(2,'0')}`,InTime:rec.inTime||'',OutTime:rec.outTime||'',Hours:rec.hours||'',Status:rec.status});}});}createWorkbookAndWrite(rows,'FullYear',`Employee_Attendance_${y}_Full.xlsx`);};
+document.getElementById('exportLabourAttendanceBtn').onclick=()=>{const m=labourAttendanceMonthInput.value;if(!m)return;const[y,mo]=m.split('-');const days=new Date(+y,+mo,0).getDate();const rows=[];labours.forEach(lab=>{const att=(labourAttendance[`${lab.name}_${y}-${mo}`]||{});const sup=employees.find(e=>e.name===lab.employeeName)?.name||'';for(let d=1;d<=days;d++){let rec=att[d]||{status:'absent'};if(typeof rec==='string')rec={status:rec};rows.push({Name:lab.name,ID:lab.id,Supervisor:sup,Date:`${y}-${mo}-${String(d).padStart(2,'0')}`,InTime:rec.inTime||'',OutTime:rec.outTime||'',Hours:rec.hours||'',Status:rec.status});}});createWorkbookAndWrite(rows,'LabourAttendance',`Labour_Attendance_${y}_${mo}.xlsx`);};
+document.getElementById('exportFullYearLabourBtn').onclick=()=>{const m=labourAttendanceMonthInput.value;if(!m)return;const y=m.split('-')[0];const rows=[];for(let mo=1;mo<=12;mo++){const ms=String(mo).padStart(2,'0');const days=new Date(+y,mo,0).getDate();labours.forEach(lab=>{const att=(labourAttendance[`${lab.name}_${y}-${ms}`]||{});const sup=employees.find(e=>e.name===lab.employeeName)?.name||'';for(let d=1;d<=days;d++){let rec=att[d]||{status:'absent'};if(typeof rec==='string')rec={status:rec};rows.push({Name:lab.name,ID:lab.id,Supervisor:sup,Date:`${y}-${ms}-${String(d).padStart(2,'0')}`,InTime:rec.inTime||'',OutTime:rec.outTime||'',Hours:rec.hours||'',Status:rec.status});}});}createWorkbookAndWrite(rows,'FullYear',`Labour_Attendance_${y}_Full.xlsx`);};
+
+document.getElementById('exportFullDataBtn').onclick=exportAllData;
+document.getElementById('importFullDataBtn').onclick=()=>{if(!requireCloud())return;const inp=document.createElement('input');inp.type='file';inp.accept='.xlsx';inp.onchange=async e=>{const file=e.target.files[0];if(file)await importAllData(file);};inp.click();};
+document.getElementById('syncNowBtn').onclick=async()=>{if(!requireCloud())return;await fullSyncFromCloud();renderAll();showToast('Sync complete');};
+
+prepQueueDateFilter.addEventListener('change',renderPrepQueueTable);
+responseTypeFilter.addEventListener('change',renderPrepQueueTable);
+tokenNumberFilter.addEventListener('input',renderPrepQueueTable);
+document.getElementById('copyQueueTableBtn').addEventListener('click',copyTableAsImage);
+document.getElementById('downloadQueueTableBtn').addEventListener('click',downloadTableAsImage);
+
+document.getElementById('saveSettingsBtn').onclick=()=>{
+    const thr=parseInt(document.getElementById('thresholdHoursInput').value);
+    const iv=parseInt(document.getElementById('voiceIntervalInput').value);
+    if(thr>=1&&iv>=5){settings.thresholdHours=thr;settings.voiceInterval=iv;localStorage.setItem(SETTINGS_STORAGE,JSON.stringify(settings));if(cloudClient&&isCloudOnline)pushSettingsToCloud(settings);showToast('Settings saved');if(!tokensView.classList.contains('hidden')){renderTokenDisplay();stopAlertSystem();startAlertSystem();}}else alert('Invalid values');
+};
+
+document.getElementById('testCloudBtn').onclick=async()=>{
+    const url=cloudUrlInput.value.trim(),key=cloudAnonKeyInput.value.trim();
+    if(!url||!key){cloudConnStatus.textContent='❌ Enter both URL and Key.';cloudConnStatus.className='conn-status conn-error';return;}
+    cloudConnStatus.textContent='⏳ Testing…';cloudConnStatus.className='conn-status conn-testing';
+    const ok=await testCloudConnectionRaw(url,key);
+    cloudConnStatus.textContent=ok?'✅ Connection successful!':'❌ Connection failed.';
+    cloudConnStatus.className='conn-status '+(ok?'conn-success':'conn-error');
+};
+document.getElementById('saveCloudBtn').onclick=async()=>{
+    const url=cloudUrlInput.value.trim(),key=cloudAnonKeyInput.value.trim();
+    if(!url||!key){showToast('Enter both fields',true);return;}
+    const ok=await testCloudConnectionRaw(url,key);
+    if(!ok){showToast('Connection test failed',true);return;}
+    saveCloudCredentials(url,key);await initCloudClient();
+    if(isCloudOnline){await fullSyncFromCloud();showToast('☁️ Cloud connected and synced!');}
+    else showToast('Credentials saved but unreachable',true);
+};
+document.getElementById('clearCloudBtn').onclick=()=>{if(confirm('Remove cloud credentials?')){clearCloudCredentials();showToast('Credentials cleared');}};
+
+// ============================================================
+// INIT
+// ============================================================
+(async function init(){
+    const now=new Date();
+    const cm=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+    attendanceMonthInput.value=cm;labourAttendanceMonthInput.value=cm;
+    loadCloudCredentials();
+    const connected=await initCloudClient();
+    if(connected){
+        await fullSyncFromCloud();
+    } else {
+        // Load local cache for read-only display (no writes allowed without cloud)
+        loadAllLocalData();
+    }
+    updateSyncStatusBadge();
+    unassignLaboursOfOutEmployees();
+    setInterval(()=>{unassignLaboursOfOutEmployees();},3600000);
+    populateEmployeeDropdown(assignedToSelect,'',true);
+    populateLabourDropdownToken(assignedLabourSelect,'','');
+    renderAll();startLiveTimer();updateLandingUI();
+})();
+
+window.addEventListener('beforeunload',()=>{stopVertScroll();stopHorizScroll();stopLiveTimer();stopAlertSystem();stopAdditionalScroll();unsubscribeAllRealtime();if(broadcastChannel){try{broadcastChannel.unsubscribe();}catch(e){};}});
+</script>
+</body>
+</html>
